@@ -1051,6 +1051,7 @@ func (h *Hub) handleClientDisconnectLocked(c *WSConn) bool {
 						pl.IsDisconnected = true
 						pl.DisconnectedAt = now
 						pl.IsAutoManaged = true
+						pl.SocketID = ""
 						matchedPl = pl
 						break
 					}
@@ -1063,6 +1064,7 @@ func (h *Hub) handleClientDisconnectLocked(c *WSConn) bool {
 						apl.IsDisconnected = true
 						apl.DisconnectedAt = now
 						apl.IsAutoManaged = true
+						apl.SocketID = ""
 						if matchedPl == nil {
 							matchedPl = apl
 						}

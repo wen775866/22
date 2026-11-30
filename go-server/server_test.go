@@ -3270,17 +3270,19 @@ func TestMinEntry300AndContinueBelow50Blocked(t *testing.T) {
 		return true
 	})
 
-	readLastType := func(c *WSConn) map[string]interface{} {
-		var last map[string]interface{}
+	readMessageOfType := func(c *WSConn, wantType string) map[string]interface{} {
+		var matched map[string]interface{}
 		for {
 			select {
 			case f := <-c.sendCh:
 				var m map[string]interface{}
 				if json.Unmarshal(f.data, &m) == nil {
-					last = m
+					if m["type"] == wantType {
+						matched = m
+					}
 				}
 			default:
-				return last
+				return matched
 			}
 		}
 	}
@@ -3299,7 +3301,7 @@ func TestMinEntry300AndContinueBelow50Blocked(t *testing.T) {
 		"sceneMode": "yansan-5-10",
 		"player":    map[string]interface{}{"id": "u-250", "name": "低分甲"},
 	})
-	if m := readLastType(c250); m == nil || m["type"] != "scene_join_rejected" || m["reason"] != "insufficient_coins" {
+	if m := readMessageOfType(c250, "scene_join_rejected"); m == nil || m["reason"] != "insufficient_coins" {
 		t.Fatalf("expected 250-coin player rejected from yansan-5-10 (300 entry), got %+v", m)
 	}
 
@@ -3318,7 +3320,7 @@ func TestMinEntry300AndContinueBelow50Blocked(t *testing.T) {
 		"playerId":   "u-49",
 		"playerName": "破产乙",
 	})
-	if m := readLastType(c49); m == nil || m["type"] != "room_join_rejected" || m["reason"] != "insufficient_coins" {
+	if m := readMessageOfType(c49, "room_join_rejected"); m == nil || m["reason"] != "insufficient_coins" {
 		t.Fatalf("expected 49-coin player rejected from room join, got %+v", m)
 	}
 
@@ -3342,7 +3344,7 @@ func TestMinEntry300AndContinueBelow50Blocked(t *testing.T) {
 		"playerId": "u-49",
 		"isReady":  true,
 	}, "scene_player_ready")
-	if m := readLastType(c49); m == nil || m["type"] != "scene_ready_rejected" || m["reason"] != "insufficient_coins" {
+	if m := readMessageOfType(c49, "scene_ready_rejected"); m == nil || m["reason"] != "insufficient_coins" {
 		t.Fatalf("expected <50-coin player blocked from ready next round, got %+v", m)
 	}
 
@@ -3466,7 +3468,7 @@ func TestBookingAuthDepositNegativeSettlementAndBotButtons(t *testing.T) {
 			"from": map[string]interface{}{"id": "admin-chat-bk", "username": "admin"},
 		},
 	}, false)
-	if !inputRes.Success || !strings.Contains(inputRes.Reply, "已授权预约场") {
+	if !inputRes.Success || !strings.Contains(inputRes.Reply, "预约场授权开通成功") || !strings.Contains(inputRes.Reply, "已授权") {
 		t.Fatalf("expected phone 13800138111 authorized via pending flow, got %+v", inputRes)
 	}
 
@@ -3626,8 +3628,18 @@ doneDrainAuth:
 			"from": map[string]interface{}{"id": "admin-chat-bk", "username": "admin"},
 		},
 	}, false)
-	if !findRes.Success || !strings.Contains(findRes.Reply, "欠分待补") || !strings.Contains(findRes.Reply, "已授权预约") {
+	if !findRes.Success || !strings.Contains(findRes.Reply, "负分欠费") || !strings.Contains(findRes.Reply, "已授权进入预约场") {
 		t.Fatalf("expected /findphone to show negative debt marker and booking auth status, got %+v", findRes)
+	}
+	usersRes := tm.executeTelegramUpdate(hub, map[string]interface{}{
+		"command": "/users",
+		"message": map[string]interface{}{
+			"chat": map[string]interface{}{"id": "admin-chat-bk"},
+			"from": map[string]interface{}{"id": "admin-chat-bk", "username": "admin"},
+		},
+	}, false)
+	if !usersRes.Success || !strings.Contains(usersRes.Reply, "欠分待补") || !strings.Contains(usersRes.Reply, "🎫预约") {
+		t.Fatalf("expected /users to show negative debt marker and booking badge, got %+v", usersRes)
 	}
 
 	// Top up u-lose by abs(loseAfter)+50 -> resulting balance must be +50
