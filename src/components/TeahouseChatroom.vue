@@ -418,19 +418,19 @@
           </div>
 
           <!-- 4 Game Scenes Grid -->
-          <div class="flex-1 grid grid-cols-2 auto-rows-[minmax(116px,1fr)] sm:auto-rows-[minmax(144px,1fr)] gap-2.5 overflow-y-auto pr-0.5 py-0.5 min-h-0">
+          <div class="flex-1 grid grid-cols-2 auto-rows-[minmax(112px,auto)] sm:auto-rows-[minmax(136px,1fr)] gap-2.5 overflow-y-auto pr-0.5 py-0.5 min-h-0">
             <div
               v-for="s in displayedSceneList"
               :key="s.mode"
-              class="h-full p-2.5 sm:p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-2"
+              class="h-full p-2.5 sm:p-3 rounded-2xl border transition-all flex flex-col justify-between gap-1.5 overflow-hidden min-h-0"
               :class="[
                 props.activeSceneMode === s.mode
                   ? 'bg-gradient-to-br from-[#FFFDF8] to-[#F7EEDF] border-amber-600 ring-2 ring-amber-500/50 shadow-md'
                   : 'bg-[#FFFDF8] hover:bg-[#EFE5D3]/50 border-[#D8C7B0] hover:border-[#C2AC92] shadow-2xs'
               ]"
             >
-              <!-- Card Top: Full Scene Name + Occupancy -->
-              <div class="flex items-start justify-between gap-2">
+              <!-- Card Top: Full Scene Name + Occupancy & Join Button -->
+              <div class="flex items-start justify-between gap-2 min-w-0">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center flex-wrap gap-1.5">
                     <span class="font-black text-sm sm:text-base md:text-[17px] text-red-700 font-serif-title leading-snug break-words tracking-wide">
@@ -443,30 +443,43 @@
                       在座
                     </span>
                   </div>
-                  <div class="text-[10px] sm:text-[11px] text-[#8C755E] font-serif mt-1 leading-tight">
+                  <div class="text-[10px] sm:text-[11px] text-[#8C755E] font-serif mt-1 leading-tight break-words">
                     {{ s.desc }}
                   </div>
                 </div>
 
-                <!-- Occupancy Count & Status Tag -->
-                <div class="flex flex-col items-end shrink-0">
+                <!-- Occupancy Count & Join Action Button (Moved to former 虚位以待 slot) -->
+                <div class="flex flex-col items-end gap-1 shrink-0">
                   <span
-                    class="text-xs font-mono font-black tabular-nums"
+                    class="text-xs font-mono font-black tabular-nums whitespace-nowrap"
                     :class="s.count >= s.max ? 'text-red-700' : (s.count > 0 ? 'text-amber-900' : 'text-stone-600')"
                   >
                     👥 {{ s.count }} / {{ s.max }}
                   </span>
+
                   <span
-                    class="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold border mt-0.5"
-                    :class="s.statusBadgeClass"
+                    v-if="props.activeSceneMode === s.mode"
+                    class="px-2.5 py-0.5 rounded-xl text-[10px] sm:text-[11px] font-serif font-black text-amber-900 bg-amber-100 border border-amber-400 shrink-0 whitespace-nowrap"
                   >
-                    {{ s.statusText }}
+                    当前在座
                   </span>
+                  <button
+                    v-else
+                    type="button"
+                    :disabled="!s.isJoinable"
+                    @click.stop="quickEnterScene(s.gameType, s.mode)"
+                    class="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-xl text-[10px] sm:text-[11px] font-serif font-black transition-all shrink-0 whitespace-nowrap border"
+                    :class="s.isJoinable
+                      ? 'bg-gradient-to-r from-[#5C4533] to-[#433022] hover:from-[#4E3929] hover:to-[#38271A] text-[#FAF4E8] border-[#7D6049] shadow-xs active:scale-95 cursor-pointer'
+                      : 'bg-stone-200 text-stone-500 border-stone-300 cursor-not-allowed'"
+                  >
+                    {{ s.isJoinable ? '加入' : (s.count >= s.max ? '已满' : '对局中') }}
+                  </button>
                 </div>
               </div>
 
               <!-- Occupancy Progress Bar -->
-              <div class="w-full bg-[#EFE5D3] rounded-full h-1.5 overflow-hidden">
+              <div class="w-full bg-[#EFE5D3] rounded-full h-1.5 overflow-hidden shrink-0">
                 <div
                   class="h-full rounded-full transition-all duration-300"
                   :class="s.count >= s.max ? 'bg-red-600' : (s.count > 0 ? 'bg-amber-600' : 'bg-stone-300')"
@@ -474,8 +487,8 @@
                 ></div>
               </div>
 
-              <!-- Card Bottom: Seated Players Previews & 加入 Button -->
-              <div class="flex items-center justify-between gap-1.5 text-[10px] pt-1 border-t border-[#D8C7B0]/60">
+              <!-- Card Bottom: Seated Players Previews -->
+              <div class="flex items-center justify-between gap-1.5 text-[10px] pt-1 border-t border-[#D8C7B0]/60 shrink-0 min-w-0">
                 <div class="flex items-center gap-1 min-w-0 flex-1">
                   <template v-if="s.players.length > 0">
                     <div class="flex items-center -space-x-1 overflow-hidden shrink-0">
@@ -493,28 +506,9 @@
                     </span>
                   </template>
                   <span v-else class="text-stone-400 text-[9px] font-serif truncate">
-                    暂无牌友 · 虚位以待
+                    暂无牌友入座
                   </span>
                 </div>
-
-                <span
-                  v-if="props.activeSceneMode === s.mode"
-                  class="px-2.5 py-1 rounded-xl text-[10px] font-serif font-black text-amber-900 bg-amber-100 border border-amber-400 shrink-0 whitespace-nowrap"
-                >
-                  当前在座
-                </span>
-                <button
-                  v-else
-                  type="button"
-                  :disabled="!s.isJoinable"
-                  @click.stop="quickEnterScene(s.gameType, s.mode)"
-                  class="px-2.5 py-1 rounded-xl text-[10px] font-serif font-black transition-all shrink-0 whitespace-nowrap border"
-                  :class="s.isJoinable
-                    ? 'bg-gradient-to-r from-[#5C4533] to-[#433022] hover:from-[#4E3929] hover:to-[#38271A] text-[#FAF4E8] border-[#7D6049] shadow-xs active:scale-95 cursor-pointer'
-                    : 'bg-stone-200 text-stone-500 border-stone-300 cursor-not-allowed'"
-                >
-                  {{ s.isJoinable ? '加入' : (s.count >= s.max ? '已满' : '对局中') }}
-                </button>
               </div>
             </div>
           </div>
@@ -1065,25 +1059,10 @@ const allSceneListWithStats = computed(() => {
       }
     }
 
-    let statusText = '虚位以待';
-    let statusBadgeClass = 'bg-emerald-500/10 text-emerald-800 border-emerald-300';
-    if (count >= s.max) {
-      statusText = '已满席';
-      statusBadgeClass = 'bg-red-500/15 text-red-800 border-red-300';
-    } else if (isInGame && !isEightSSS) {
-      statusText = '对局中';
-      statusBadgeClass = 'bg-amber-500/15 text-amber-900 border-amber-300';
-    } else if (count > 0) {
-      statusText = isInGame && isEightSSS ? '可补位' : `差 ${s.max - count} 人`;
-      statusBadgeClass = 'bg-amber-500/15 text-amber-900 border-amber-300';
-    }
-
     return {
       ...s,
       count,
       players: scenePlayers,
-      statusText,
-      statusBadgeClass,
       isInGame,
       isJoinable,
     };
