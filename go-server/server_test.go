@@ -935,6 +935,111 @@ func TestYansanUnbeatableTier1AndMaxOppCards(t *testing.T) {
 	}
 }
 
+func TestYansanHoldingHigherTripletDoesNotLeakContinuousPlay(t *testing.T) {
+	withTempWorkspace(t)
+	sm := newStorageManager()
+	bm := newBookingManager(sm)
+	hub := newHub(sm, bm)
+
+	mk := func(id string, rank int, suit string) Card {
+		c := makeTestCard(id, rank, suit)
+		switch suit {
+		case "♠":
+			c.SuitVal = 4
+		case "♥":
+			c.SuitVal = 3
+		case "♣":
+			c.SuitVal = 2
+		default:
+			c.SuitVal = 1
+		}
+		c.Label = getYansanRankLabel(rank)
+		return c
+	}
+
+	c := &WSConn{id: "sock-ys-leak", sendCh: make(chan wsFrame, 16)}
+	triple2 := []Card{mk("2-♠", 15, "♠"), mk("2-♥", 15, "♥"), mk("2-♣", 15, "♣")}
+	triple3 := []Card{mk("3-♠", 3, "♠"), mk("3-♥", 3, "♥"), mk("3-♣", 3, "♣")}
+	seat0Hand := append(append([]Card{}, triple2...), triple3...)
+	seat0Hand = append(seat0Hand, mk("6-♦", 6, "♦"))
+
+	bs := createDefaultBoardState("ROOM-YS-LEAK", "yansan")
+	bs.Phase = "playing"
+	bs.TurnSeat = 0
+	bs.HandsCount = []int{len(seat0Hand), 7, 7, 7}
+	bs.ExtraState.PlayedCardsHistory = []Card{mk("4-♦", 4, "♦")}
+	bs.ExtraState.PlayHistory = []YansanPlayRecord{{Seat: 1, ActionSeq: 1}}
+
+	room := &RoomState{
+		ID:         "ROOM-YS-LEAK",
+		GameType:   "yansan",
+		Status:     "playing",
+		TurnSeat:   0,
+		BoardState: bs,
+		Deal: &RoomDeal{
+			StarterSeat: 0,
+			SeatCards: map[int][]Card{
+				0: seat0Hand,
+				1: createTest13Cards(13)[:7],
+				2: createTest13Cards(26)[:7],
+				3: createTest13Cards(39)[:7],
+			},
+		},
+	}
+
+	rawCombo, _ := json.Marshal(map[string]interface{}{"cards": triple2})
+	hub.roomMu.Lock()
+	handleYansanGameMove(hub.ctx, c, room, 0, "play", rawCombo, map[string]interface{}{"action": "play", "seat": 0})
+	hub.roomMu.Unlock()
+
+	if bs.TurnSeat == 0 {
+		t.Fatalf("expected playing 222 while holding 333 (and no 3s played yet) NOT to grant continuous play, got TurnSeat=%d", bs.TurnSeat)
+	}
+	if bs.TurnSeat != 3 {
+		t.Fatalf("expected TurnSeat to advance counter-clockwise to 3, got %d", bs.TurnSeat)
+	}
+	if getYansanComboFromRaw(bs.LastCombo) == nil {
+		t.Fatalf("expected LastCombo to stay on table after non-public-unbeatable 222, got %s", string(bs.LastCombo))
+	}
+
+	// Now simulate that 3-♦ and 3-♣ are already publicly played, so at most two 3s remain unseen:
+	// playing 222 (from a hand that still holds 3-♠, 3-♥) IS publicly unbeatable and MUST grant continuous play.
+	bs2 := createDefaultBoardState("ROOM-YS-PUB", "yansan")
+	bs2.Phase = "playing"
+	bs2.TurnSeat = 0
+	bs2.HandsCount = []int{6, 7, 7, 7}
+	bs2.ExtraState.PlayedCardsHistory = []Card{mk("4-♦", 4, "♦"), mk("3-♦", 3, "♦"), mk("3-♣", 3, "♣")}
+	bs2.ExtraState.PlayHistory = []YansanPlayRecord{{Seat: 1, ActionSeq: 1}}
+
+	room2 := &RoomState{
+		ID:         "ROOM-YS-PUB",
+		GameType:   "yansan",
+		Status:     "playing",
+		TurnSeat:   0,
+		BoardState: bs2,
+		Deal: &RoomDeal{
+			StarterSeat: 0,
+			SeatCards: map[int][]Card{
+				0: append(append([]Card{}, triple2...), mk("3-♠", 3, "♠"), mk("3-♥", 3, "♥"), mk("7-♦", 7, "♦")),
+				1: createTest13Cards(13)[:7],
+				2: createTest13Cards(26)[:7],
+				3: createTest13Cards(39)[:7],
+			},
+		},
+	}
+
+	hub.roomMu.Lock()
+	handleYansanGameMove(hub.ctx, c, room2, 0, "play", rawCombo, map[string]interface{}{"action": "play", "seat": 0})
+	hub.roomMu.Unlock()
+
+	if bs2.TurnSeat != 0 {
+		t.Fatalf("expected 222 to be publicly unbeatable after two 3s were played (TurnSeat=0), got TurnSeat=%d", bs2.TurnSeat)
+	}
+	if getYansanComboFromRaw(bs2.LastCombo) != nil {
+		t.Fatalf("expected LastCombo to be cleared on publicly unbeatable 222, got %s", string(bs2.LastCombo))
+	}
+}
+
 func TestShisanshuiArrangedThreeFlushesAndStraights(t *testing.T) {
 	cards := []Card{
 		makeTestCard("sA", 14, "♠"), makeTestCard("sK", 13, "♠"), makeTestCard("sQ", 12, "♠"),

@@ -724,9 +724,9 @@ func (h *Hub) seedDefaultRooms() {
 }
 
 func (h *Hub) startBackgroundLoops() {
-	// 1. Authoritative Game Turn, AFK & Settlement Timeout Watchdog (every 1s)
+	// 1. Authoritative Game Turn, AFK & Settlement Timeout Watchdog (every 350ms for snappy sync)
 	go func() {
-		ticker := time.NewTicker(1 * time.Second)
+		ticker := time.NewTicker(350 * time.Millisecond)
 		defer ticker.Stop()
 		for {
 			select {
@@ -2866,18 +2866,18 @@ func (h *Hub) tickRooms() {
 			baseTimeout = 90000
 		}
 		if isConnectedManualAuto {
-			baseTimeout = 2600
+			baseTimeout = 1100
 		} else if isAuto {
-			baseTimeout = 1200
+			baseTimeout = 650
 		}
 
 		isYansanBaoDan := room.GameType == "yansan" && room.Deal != nil && room.Deal.SeatCards != nil && len(room.Deal.SeatCards[currentSeat]) == 1
 
 		threshold := baseTimeout
-		if mjWallEmptyPendingDraw && threshold > 3500 {
-			threshold = 3500
-		} else if isYansanBaoDan && threshold > 2500 {
+		if mjWallEmptyPendingDraw && threshold > 2500 {
 			threshold = 2500
+		} else if isYansanBaoDan && threshold > 900 {
+			threshold = 900
 		}
 
 		if room.LastTurnTs == 0 || now-room.LastTurnTs <= threshold {

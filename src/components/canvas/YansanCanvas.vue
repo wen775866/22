@@ -1105,13 +1105,17 @@ function handleQiangGong(seat: number = mySeat.value, isRemote = false, starterS
 
 function startPulseLoop() {
   if (animFrameId) cancelAnimationFrame(animFrameId);
-  function loop() {
+  let lastDrawTs = 0;
+  function loop(now: number) {
     if (!isQiangGongActive.value || winnerSeat.value !== null) {
       drawTable();
       return;
     }
-    animTime.value = performance.now();
-    drawTable();
+    if (now - lastDrawTs >= 80) {
+      lastDrawTs = now;
+      animTime.value = now;
+      drawTable();
+    }
     animFrameId = requestAnimationFrame(loop);
   }
   animFrameId = requestAnimationFrame(loop);
@@ -1222,6 +1226,7 @@ function triggerSingleCardAutoTurn(): boolean {
   const singleCombo = evaluateCombo([lastCard], mySeat.value);
   const canPlayToWin = Boolean(singleCombo && (!targetCombo || canBeat(singleCombo, targetCombo)));
 
+  const autoEpoch = turnFlowEpoch;
   if (canPlayToWin) {
     seatStatus[mySeat.value] = isLeadTurn
       ? '🚨 报单托管 · 自动打出最后一张牌...'
@@ -1229,10 +1234,11 @@ function triggerSingleCardAutoTurn(): boolean {
     drawTable();
     emitStatus();
     playerAutoTimer = setTimeout(() => {
+      if (autoEpoch !== turnFlowEpoch) return;
       if (winnerSeat.value === null && turnSeat.value === mySeat.value && (hands[mySeat.value]?.length || 0) === 1) {
         executeBaoDanPlay(mySeat.value);
       }
-    }, 650);
+    }, 350);
   } else {
     const targetLength = targetCombo?.cards?.length || 1;
     seatStatus[mySeat.value] = targetLength > 1
@@ -1241,10 +1247,11 @@ function triggerSingleCardAutoTurn(): boolean {
     drawTable();
     emitStatus();
     playerAutoTimer = setTimeout(() => {
+      if (autoEpoch !== turnFlowEpoch) return;
       if (winnerSeat.value === null && turnSeat.value === mySeat.value && lastCombo.value && lastCombo.value.seat !== mySeat.value && (hands[mySeat.value]?.length || 0) === 1) {
         handlePass();
       }
-    }, 700);
+    }, 350);
   }
 
   return true;
@@ -1254,7 +1261,7 @@ function triggerSingleCardAutoTurn(): boolean {
  * 玩家智能自动响应中枢：
  * 1. 报单自动托管：剩1张牌时自动托管，能压制直接出清，不能压制自动过；
  * 2. 张数不足自动点过：当对手打出多张牌型而本家余牌不足时，自动点过；
- * 3. 全场绝大自动点过：当对手打出全场绝大牌型（公开推理全场无人可压）时，自动点过；
+ * 3. 全场绝大自动点过：严格仅依据公开已出废牌堆与对手公开余牌数推算，若全场无人可压则自动点过；
  * 4. 普通要不起严禁自动点过：若手牌大于1张且对手非绝大、张数足够，保留手动操作防止泄密。
  */
 function checkPlayerAutoTurnActions(): boolean {
@@ -1272,6 +1279,7 @@ function checkPlayerAutoTurnActions(): boolean {
   const targetCombo = lastCombo.value;
   if (targetCombo && targetCombo.seat !== mySeat.value) {
     const targetLength = targetCombo.cards.length;
+    const autoEpoch = turnFlowEpoch;
 
     // ① 规则细节：张数不足物理上无法凑出牌型，自动点过！例如玩家只剩4张牌，对手打出5张牌型
     if (myCount < targetLength) {
@@ -1281,15 +1289,16 @@ function checkPlayerAutoTurnActions(): boolean {
       emitStatus();
       if (playerAutoTimer) clearTimeout(playerAutoTimer);
       playerAutoTimer = setTimeout(() => {
+        if (autoEpoch !== turnFlowEpoch) return;
         if (turnSeat.value === mySeat.value && lastCombo.value && lastCombo.value.seat !== mySeat.value && (hands[mySeat.value]?.length || 0) < lastCombo.value.cards.length) {
           handlePass();
         }
-      }, 850);
+      }, 350);
       return true;
     }
 
     // ② 规则细节：只有全场真实绝对无任何可能压制的牌型（真正全场绝大）才自动点过
-    // 必须依据未出牌池 (remainingUnplayedPool) 进行推算，绝不可用已打出的废牌堆！
+    // 严格仅依据已公开打出的牌 (playedCardsHistory) 推算剩余未出牌池，绝不读取任何手牌！
     const all52 = createDeck();
     const knownPlayedCardIds = new Set<string>();
     for (const c of playedCardsHistory.value) knownPlayedCardIds.add(c.id);
@@ -1309,9 +1318,7 @@ function checkPlayerAutoTurnActions(): boolean {
       label: targetCombo.label,
     };
 
-    const isUnbeatable =
-      (unbeatableNotice.value !== '' || seatStatus[targetCombo.seat]?.includes('全场绝大')) &&
-      isYansanComboDeductivelyUnbeatable(parsedTarget, remainingUnplayedPool, maxOpponentCards);
+    const isUnbeatable = isYansanComboDeductivelyUnbeatable(parsedTarget, remainingUnplayedPool, maxOpponentCards);
 
     if (isUnbeatable) {
       stopTurnCountdown();
@@ -1320,10 +1327,11 @@ function checkPlayerAutoTurnActions(): boolean {
       emitStatus();
       if (playerAutoTimer) clearTimeout(playerAutoTimer);
       playerAutoTimer = setTimeout(() => {
+        if (autoEpoch !== turnFlowEpoch) return;
         if (turnSeat.value === mySeat.value && lastCombo.value && lastCombo.value.seat !== mySeat.value) {
           handlePass();
         }
-      }, 850);
+      }, 350);
       return true;
     }
 
@@ -1398,8 +1406,8 @@ function checkAutoHostTurn() {
     isFirstTurn.value = false;
   }
 
-  // 拟真思考时间 (800ms ~ 1200ms)，符合真实博弈节奏
-  const delay = 800 + Math.floor(Math.random() * 400);
+  // 快速响应托管思考时间 (400ms ~ 650ms)
+  const delay = 400 + Math.floor(Math.random() * 250);
   autoHostTimer = setTimeout(() => {
     if (!isAutoHost.value || turnSeat.value !== mySeat.value || winnerSeat.value !== null) return;
 
@@ -1524,7 +1532,7 @@ function checkAutoHostTurn() {
             }
           }
         }
-      }, 250);
+      }, 120);
     } else {
       if (lastCombo.value && lastCombo.value.seat !== mySeat.value) {
         handlePass();
@@ -1613,7 +1621,7 @@ function triggerDealingCeremony() {
   if (dealingCeremonyTimer) clearTimeout(dealingCeremonyTimer);
   dealingCeremonyTimer = setTimeout(() => {
     isDealingCeremony.value = false;
-  }, 1400);
+  }, 750);
 }
 
 function clearLocalSnapshot() {
@@ -1893,13 +1901,14 @@ function handleReconnectSync(msg: any) {
   emitStatus();
   const isFinishedRoom = Boolean(msg.room?.status === 'finished' || bs?.phase === 'ended');
   if (winnerSeat.value === null && !isFinishedRoom) {
-    startTurnCountdown();
     if (turnSeat.value === mySeat.value) {
       if (isAutoHost.value) {
         checkAutoHostTurn();
-      } else if ((hands[mySeat.value]?.length || 0) === 1) {
-        triggerSingleCardAutoTurn();
+      } else if (!checkPlayerAutoTurnActions()) {
+        startTurnCountdown();
       }
+    } else {
+      startTurnCountdown();
     }
   }
 }
@@ -1990,7 +1999,7 @@ function applyDeal(deal: any, forceReApply = false) {
       if (botTimer) clearTimeout(botTimer);
       botTimer = setTimeout(() => {
         runBotTurns(starter);
-      }, 2000);
+      }, 850);
     }
   } else if (isAutoHost.value && turnSeat.value === mySeat.value) {
     checkAutoHostTurn();
@@ -2084,7 +2093,7 @@ function dealNewMatch() {
       botTimer = setTimeout(() => {
         if (!selectedRoom.value) return;
         runBotTurns(starter);
-      }, 2000);
+      }, 850);
     }
   } else if (isAutoHost.value && turnSeat.value === mySeat.value) {
     checkAutoHostTurn();
@@ -2151,7 +2160,7 @@ watch(() => props.initialDeal, (newDeal) => {
     }
     applyDeal(newDeal, false);
   }
-}, { immediate: true, deep: true });
+}, { immediate: true });
 
 // 逆时针寻找下一个手牌未走完的存活席位：本家(0) ➔ 东席(3) ➔ 北席(2) ➔ 西席(1) ➔ 本家(0)
 function getNextActiveSeat(fromSeat: number): number {
@@ -3102,16 +3111,12 @@ function afterComboPlayed(
     seat: combo.seat,
   };
 
-  // 严格全场公开推算原则（多人联机严禁使用出牌者自身私密手牌）：
-  // - 真人联机局：仅依据全场已公开打出的牌 (playedCardsHistory) 与对手剩余张数进行绝对压制判定，杜绝反向泄密；
-  // - 单机试玩局且为本家 (seat === mySeat) 出牌时：场上其余三家全是人机，不存在对真人泄密问题，
-  //   因此允许同时排除本家自己手中持有的牌（例如本家手里握着♠3而先打♥3，或握着对3先打对2），避免人机白白轮转抢走牌权！
+  // 严格全场公开推算原则（无论是真人联机还是人机试玩，一律严禁读取出牌者自身或对手私密手牌）：
+  // 必须严格仅依据全场已公开打出的牌 (playedCardsHistory) 与对手公开余牌张数进行绝对压制判定，
+  // 避免如手握三条3和三条2时打出三条2却因读取己方手牌而误判“绝大连出”导致反向泄密！
   const all52 = createDeck();
   const knownPlayedCardIds = new Set<string>();
   for (const c of playedCardsHistory.value) knownPlayedCardIds.add(c.id);
-  if (props.isPracticeMode && seat === mySeat.value) {
-    for (const c of hands[mySeat.value] || []) knownPlayedCardIds.add(c.id);
-  }
 
   // 公开未出牌池 (在全场公开视角看来，所有未公开打出的牌均有可能在对手手中)
   const availableOpponentPool = all52.filter((c) => !knownPlayedCardIds.has(c.id));
@@ -3128,7 +3133,17 @@ function afterComboPlayed(
       ? serverMeta.unbeatableAutoClear
       : localUnbeatable;
 
+  // 若开启新一轮或无人可压，清理其余存活席位残留的“过牌/不出”状态
+  for (let i = 0; i < 4; i++) {
+    if (i !== seat && !finishedSeats.includes(i)) {
+      if (seatStatus[i]?.includes('过牌') || seatStatus[i]?.includes('不出')) {
+        seatStatus[i] = '等待';
+      }
+    }
+  }
+
   const names = ['本家', '西席', '北席', '东席'];
+  const pauseMs = props.isPracticeMode ? 950 : 700;
 
   // 情况 1：该玩家已经出清手牌 (头游 / 二游)
   if (isFinished) {
@@ -3146,7 +3161,7 @@ function afterComboPlayed(
       if (unbeatableTimer) clearTimeout(unbeatableTimer);
       unbeatableTimer = setTimeout(() => {
         unbeatableNotice.value = '';
-      }, 4500);
+      }, 3600);
 
       soundFX.speakAction('unbeatable');
       soundFX.speakVoice(`${names[seat]}${rankTitle}打出全场绝大！无人可压，下家${names[nextS]}直接接风！`, 1.05);
@@ -3160,7 +3175,6 @@ function afterComboPlayed(
         }
       }
 
-      // 保留绝大出清牌型在桌布中央停顿 2.0 秒供全场清晰阅览
       lastCombo.value = combo;
       turnSeat.value = -1;
       drawTable();
@@ -3172,7 +3186,6 @@ function afterComboPlayed(
         unbeatablePauseTimer = null;
         if (winnerSeat.value !== null || pauseEpoch !== turnFlowEpoch) return;
 
-        // 停顿 2.0 秒后清理桌面，正式由下家直接接风领出新一轮任意牌型
         lastCombo.value = null;
         consecutivePasses.value = 0;
         turnSeat.value = nextS;
@@ -3198,14 +3211,14 @@ function afterComboPlayed(
           drawTable();
           emitStatus();
           if (isSeatBot(nextS)) {
-            const thinkingDelay = 1200 + Math.floor(Math.random() * 500);
+            const thinkingDelay = 600 + Math.floor(Math.random() * 300);
             if (botTimer) clearTimeout(botTimer);
             botTimer = setTimeout(() => {
               botStep(nextS);
             }, thinkingDelay);
           }
         }
-      }, 2000);
+      }, pauseMs);
 
       return;
     } else {
@@ -3249,18 +3262,16 @@ function afterComboPlayed(
     if (unbeatableTimer) clearTimeout(unbeatableTimer);
     unbeatableTimer = setTimeout(() => {
       unbeatableNotice.value = '';
-    }, 4500);
+    }, 3600);
 
     soundFX.speakAction(isCountShort ? 'cards_short' : 'unbeatable');
 
-    // 其它存活各家直接显示要不起
     for (let i = 0; i < 4; i++) {
       if (i !== seat && !finishedSeats.includes(i)) {
         seatStatus[i] = isCountShort ? `余牌不足${combo.cards.length}张` : '要不起 (无人可压)';
       }
     }
 
-    // 核心体验保障：打出绝大牌型后完整保留在桌布中央停顿整整 2.0 秒，给足玩家看清花色与点数，切勿瞬间连续出牌！
     lastCombo.value = combo;
     seatStatus[seat] = `👑 全场绝大：${combo.label} (无人可管 · 准备连出)`;
     turnSeat.value = seat;
@@ -3273,12 +3284,11 @@ function afterComboPlayed(
       unbeatablePauseTimer = null;
       if (winnerSeat.value !== null || pauseEpoch !== turnFlowEpoch) return;
 
-      // 停顿 2.0 秒看清上一手绝大牌后，清理桌面并正式进入该席位领出新一轮牌型回合
       lastCombo.value = null;
       consecutivePasses.value = 0;
       turnSeat.value = seat;
 
-      // 若该席位仅余1张牌(报单)，且获得了领出权，间隔 1.8 秒从容自动出牌获胜！
+      // 若该席位仅余1张牌(报单)，且获得了领出权，自动出牌获胜
       if (hands[seat].length === 1) {
         seatStatus[seat] = `🚨 报单绝杀 · 【${names[seat]}】准备打出最后一张牌...`;
         drawTable();
@@ -3286,8 +3296,9 @@ function afterComboPlayed(
         if (seat === mySeat.value || isSeatBot(seat)) {
           if (baodanDelayedTimer) clearTimeout(baodanDelayedTimer);
           baodanDelayedTimer = setTimeout(() => {
+            if (pauseEpoch !== turnFlowEpoch) return;
             executeBaoDanPlay(seat);
-          }, 1800);
+          }, 550);
         }
         return;
       }
@@ -3313,14 +3324,14 @@ function afterComboPlayed(
         drawTable();
         emitStatus();
         if (isSeatBot(seat)) {
-          const thinkingDelay = 1500 + Math.floor(Math.random() * 500);
+          const thinkingDelay = 600 + Math.floor(Math.random() * 300);
           if (botTimer) clearTimeout(botTimer);
           botTimer = setTimeout(() => {
             botStep(seat);
           }, thinkingDelay);
         }
       }
-    }, 2000);
+    }, pauseMs);
 
     return;
   }
@@ -3498,7 +3509,7 @@ function executePassFlow(seat: number, isRemote: boolean = false, serverNextTurn
           startTurnCountdown();
         }
       }
-    }, 1500);
+    }, props.isPracticeMode ? 750 : 550);
   } else {
     const nextS =
       !props.isPracticeMode && isRemote && typeof serverNextTurn === 'number'
@@ -3562,8 +3573,32 @@ function handlePass() {
   executePassFlow(mySeat.value, false);
 }
 
-function handleRemoteGameEvent(evt: any) {
+function handleRemoteGameEvent(evt: any, serverBoardState?: any) {
   if (!evt) return;
+
+  // 若服务端随报文附带权威剩余手牌数，优先校对其他席位手牌张数防漂移
+  if (serverBoardState && Array.isArray(serverBoardState.handsCount)) {
+    for (let seatIdx = 0; seatIdx < 4; seatIdx++) {
+      if (seatIdx !== mySeat.value && typeof serverBoardState.handsCount[seatIdx] === 'number') {
+        const targetLen = Math.max(0, serverBoardState.handsCount[seatIdx]);
+        if (!hands[seatIdx]) hands[seatIdx] = [];
+        if (hands[seatIdx].length > targetLen) {
+          hands[seatIdx] = hands[seatIdx].slice(0, targetLen);
+        } else if (hands[seatIdx].length < targetLen) {
+          while (hands[seatIdx].length < targetLen) {
+            hands[seatIdx].push({
+              id: `hidden-${seatIdx}-${hands[seatIdx].length}`,
+              rank: 0,
+              suitVal: 0,
+              label: '',
+              suit: '♠',
+              isRed: false,
+            });
+          }
+        }
+      }
+    }
+  }
 
   const incomingAuthRes = evt.allianceScoreResult || evt.payload?.allianceScoreResult;
   const isFinishAction = evt.action === 'finish' || (evt.winner !== undefined && evt.winner !== null);
@@ -3687,11 +3722,23 @@ function handleRemoteGameEvent(evt: any) {
 
   const s = evt.seat;
   const action = evt.action || (evt.autoPlay ? 'play' : evt.autoPass ? 'pass' : '');
+  const serverUnbeatable = Boolean(evt.unbeatableAutoClear ?? evt.unbeatable ?? evt.isAutoCleared);
 
-  // 若服务端回传本家手动操作的权威裁决结果（如绝大判定或轮次），与本地存在分歧时立即纠偏对齐
-  if (evt.seat === mySeat.value && !evt.autoPlay && !evt.autoPass) {
+  // 判断是否为本家刚刚本地乐观发出的自回环事件；若是服务端代打（或手牌仍未扣除），则绝不可直接 return 跳过！
+  const myPlayedCardsStillInHand =
+    action === 'play' &&
+    s === mySeat.value &&
+    Array.isArray(evt.combo?.cards) &&
+    evt.combo.cards.some((c: any) => (hands[mySeat.value] || []).some((h) => h.id === c.id));
+  const myPassNotYetApplied =
+    action === 'pass' &&
+    s === mySeat.value &&
+    turnSeat.value === mySeat.value &&
+    !passClearTimer;
+
+  if (s === mySeat.value && !evt.autoPlay && !evt.autoPass && !myPlayedCardsStillInHand && !myPassNotYetApplied) {
     if (action === 'play' && typeof evt.nextTurn === 'number') {
-      if (evt.unbeatableAutoClear && evt.nextTurn === mySeat.value && turnSeat.value !== mySeat.value) {
+      if (serverUnbeatable && evt.nextTurn === mySeat.value && (turnSeat.value !== mySeat.value || !unbeatablePauseTimer)) {
         if (passClearTimer) { clearTimeout(passClearTimer); passClearTimer = null; }
         turnFlowEpoch++;
         lastCombo.value = null;
@@ -3701,19 +3748,30 @@ function handleRemoteGameEvent(evt: any) {
         startTurnCountdown();
         drawTable();
         emitStatus();
-      } else if (!evt.unbeatableAutoClear && evt.nextTurn !== turnSeat.value && !unbeatablePauseTimer) {
+      } else if (!serverUnbeatable && (evt.nextTurn !== turnSeat.value || unbeatablePauseTimer)) {
+        if (unbeatablePauseTimer) { clearTimeout(unbeatablePauseTimer); unbeatablePauseTimer = null; }
         turnFlowEpoch++;
         turnSeat.value = evt.nextTurn;
         startTurnCountdown();
         drawTable();
         emitStatus();
       }
-    } else if (action === 'pass' && typeof evt.nextTurn === 'number' && !passClearTimer && turnSeat.value !== evt.nextTurn) {
-      turnFlowEpoch++;
-      turnSeat.value = evt.nextTurn;
-      startTurnCountdown();
-      drawTable();
-      emitStatus();
+    } else if (action === 'pass' && typeof evt.nextTurn === 'number') {
+      if (evt.roundCleared && !passClearTimer) {
+        turnFlowEpoch++;
+        lastCombo.value = null;
+        consecutivePasses.value = 0;
+        turnSeat.value = evt.nextTurn;
+        startTurnCountdown();
+        drawTable();
+        emitStatus();
+      } else if (!evt.roundCleared && !passClearTimer && turnSeat.value !== evt.nextTurn) {
+        turnFlowEpoch++;
+        turnSeat.value = evt.nextTurn;
+        startTurnCountdown();
+        drawTable();
+        emitStatus();
+      }
     }
     return;
   }
@@ -3729,8 +3787,11 @@ function handleRemoteGameEvent(evt: any) {
     const cardIds = new Set(combo.cards.map((c: any) => c.id));
     const prevCount = hands[s].length;
     hands[s] = hands[s].filter((c) => !cardIds.has(c.id));
-    if (hands[s].length === prevCount && combo.cards.length > 0) {
+    if (hands[s].length === prevCount && combo.cards.length > 0 && s !== mySeat.value) {
       hands[s] = hands[s].slice(combo.cards.length);
+    }
+    if (s === mySeat.value) {
+      selectedIds.clear();
     }
     lastCombo.value = combo;
     consecutivePasses.value = 0;
@@ -3741,7 +3802,7 @@ function handleRemoteGameEvent(evt: any) {
     isFirstTurn.value = false;
     afterComboPlayed(s, combo, true, {
       nextTurn: typeof evt.nextTurn === 'number' ? evt.nextTurn : undefined,
-      unbeatableAutoClear: typeof evt.unbeatableAutoClear === 'boolean' ? evt.unbeatableAutoClear : undefined,
+      unbeatableAutoClear: serverUnbeatable,
     });
   } else if (action === 'pass') {
     hasPassedSeats[s] = true;
@@ -4616,7 +4677,7 @@ function runBotTurns(startSeat: number) {
 
   // 报单快速响应：若剩余 1 张牌或对手牌型张数多于剩余手牌，快速自动出清或过牌
   const isCountShort = lastCombo.value && lastCombo.value.cards.length > hands[s].length;
-  const thinkingDelay = (isCountShort || hands[s].length === 1) ? 850 : Math.floor(1400 + Math.random() * 700);
+  const thinkingDelay = (isCountShort || hands[s].length === 1) ? 450 : Math.floor(650 + Math.random() * 350);
 
   if (botTimer) clearTimeout(botTimer);
   botTimer = setTimeout(() => {
@@ -4753,7 +4814,7 @@ function botStep(seat: number) {
             startTurnCountdown();
           }
         }
-      }, 1500);
+      }, props.isPracticeMode ? 750 : 550);
     } else {
       // 未达出清轮数，逆时针轮到下一个未走完的玩家
       const nextS = getNextActiveSeat(seat);
@@ -4836,7 +4897,8 @@ function onWsMessage(ev: MessageEvent) {
         (evt.winner !== undefined && evt.winner !== null);
 
       const moveCount = typeof msg.moveCount === 'number' ? msg.moveCount : -1;
-      const moveKey = `${evt.seat}_${evt.action}_${evt.combo?.label || ''}_${evt.combo?.cards?.map((c: any) => c.id).sort().join(',') || ''}`;
+      const seqSuffix = msg.boardState?.actionSeq ? `_${msg.boardState.actionSeq}` : '';
+      const moveKey = `${evt.seat}_${evt.action}_${evt.combo?.label || ''}_${evt.combo?.cards?.map((c: any) => c.id).sort().join(',') || ''}${seqSuffix}`;
 
       if (!isFinishEvt) {
         if (moveCount > 0 && moveCount === lastProcessedMoveCount) {
@@ -4945,7 +5007,7 @@ function onWsMessage(ev: MessageEvent) {
       }
 
       if (isFinishEvt || evt.action === 'play' || evt.action === 'pass' || evt.action === 'qianggong' || evt.autoPlay || evt.autoPass) {
-        handleRemoteGameEvent(evt);
+        handleRemoteGameEvent(evt, msg.boardState);
       }
     }
   } catch {}

@@ -1672,6 +1672,7 @@ func handleYansanGameMove(ctx *HubContext, sender *WSConn, room *RoomState, seat
 			"nextTurn":      nextSeat,
 			"finishedSeats": bs.FinishedSeats,
 			"roundCleared":  roundCleared,
+			"autoPass":      sender == nil,
 		}
 		ctx.SendSanitizedToRoom(room, func(rSeat int, _ ScenePlayer) interface{} {
 			return map[string]interface{}{
@@ -1841,7 +1842,8 @@ func handleYansanGameMove(ctx *HubContext, sender *WSConn, room *RoomState, seat
 					maxOppCards = bs.HandsCount[o]
 				}
 			}
-			isUnbeatable := isYansanUnbeatableCombo(validCombo, ex.PlayedCardsHistory, newHand, maxOppCards)
+			// 严格公开推算原则：仅依据全场已公开打出的牌 (PlayedCardsHistory) 与公开对手剩余张数判定绝大，严禁读取任何玩家手牌 (newHand)
+			isUnbeatable := isYansanUnbeatableCombo(validCombo, ex.PlayedCardsHistory, nil, maxOppCards)
 			if len(newHand) == 0 && (isUnbeatable || hasCard(verifiedCards, 3, "♠")) {
 				setLastComboRaw(bs, nil)
 				ex.ConsecutivePasses = 0
@@ -1863,14 +1865,16 @@ func handleYansanGameMove(ctx *HubContext, sender *WSConn, room *RoomState, seat
 		room.TurnSeat = resolvedNext
 
 		playEvt := map[string]interface{}{
-			"action":             "play",
-			"seat":               seat,
-			"combo":              validCombo,
-			"authoritativeCombo": validCombo,
-			"nextTurn":           resolvedNext,
-			"finishedSeats":      bs.FinishedSeats,
-			"unbeatable":         unbeatableAutoClear,
-			"isAutoCleared":      unbeatableAutoClear,
+			"action":              "play",
+			"seat":                seat,
+			"combo":               validCombo,
+			"authoritativeCombo":  validCombo,
+			"nextTurn":            resolvedNext,
+			"finishedSeats":       bs.FinishedSeats,
+			"unbeatable":          unbeatableAutoClear,
+			"isAutoCleared":       unbeatableAutoClear,
+			"unbeatableAutoClear": unbeatableAutoClear,
+			"autoPlay":            sender == nil,
 		}
 		ctx.SendSanitizedToRoom(room, func(rSeat int, _ ScenePlayer) interface{} {
 			return map[string]interface{}{
