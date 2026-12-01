@@ -80,6 +80,9 @@ export interface TableSettlementOpponentSummary {
   frontLabel: string;
   midLabel: string;
   backLabel: string;
+  frontCards?: Card[];
+  midCards?: Card[];
+  backCards?: Card[];
   specialHandName?: string;
   finalWater: number;
   isShot: boolean;
@@ -136,6 +139,7 @@ export interface BookingSettlementRecord {
   id: string;
   dateStr: string;
   sceneMode: 'four-booking' | 'eight-booking';
+  carriageId?: string;
   carriageNumber: number;
   settledTablesCount: number;
   totalWater: number;
@@ -666,6 +670,9 @@ export function settleSingleTable(
       frontLabel: evaluate3CardTier(oppArrangement.head).name,
       midLabel: evaluate5CardTier(oppArrangement.mid).name,
       backLabel: evaluate5CardTier(oppArrangement.tail).name,
+      frontCards: oppArrangement.head as Card[],
+      midCards: oppArrangement.mid as Card[],
+      backCards: oppArrangement.tail as Card[],
       specialHandName: oppArrangement.specialHand?.name,
       finalWater: vsResult.finalWater,
       isShot: vsResult.isShot,
@@ -756,6 +763,7 @@ export function settleCarriageTables(
     id: `settle-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     dateStr: new Date().toLocaleDateString('zh-CN'),
     sceneMode,
+    carriageId: carriage.carriageId,
     carriageNumber: targetCarriageNum,
     settledTablesCount: settledCount,
     totalWater: sumWater,

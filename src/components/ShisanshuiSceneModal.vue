@@ -1,32 +1,32 @@
 <template>
   <div class="w-full h-full flex flex-col justify-between p-3 sm:p-5 select-none overflow-hidden bg-[#EFE5D3] text-[#3C2C1E]">
     <!-- Top Header Bar -->
-    <div class="flex items-center justify-between pb-2.5 border-b border-[#D8C7B0] shrink-0">
-      <div class="flex items-center gap-3">
+    <div class="flex items-center justify-between pb-2.5 border-b border-[#D8C7B0] shrink-0 gap-2">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button
           type="button"
           @click="$emit('close')"
-          class="px-3.5 py-1.5 rounded-xl bg-[#FAF4E8] hover:bg-[#F4ECE0] text-xs sm:text-sm font-bold text-[#3C2C1E] border border-[#D8C7B0] transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer shadow-xs"
+          class="px-3 sm:px-3.5 py-1.5 rounded-xl bg-[#FAF4E8] hover:bg-[#F4ECE0] text-xs sm:text-sm font-bold text-[#3C2C1E] border border-[#D8C7B0] transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer shadow-xs shrink-0"
           title="返回游戏大厅"
         >
           <span>🏠</span>
           <span>返回大厅</span>
         </button>
-        <div>
-          <div class="flex items-center gap-2.5">
-            <h2 class="text-base sm:text-lg md:text-xl font-black text-[#3C2C1E] font-serif-title">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-sm sm:text-lg md:text-xl font-black text-[#3C2C1E] font-serif-title truncate">
               水镜楼 · 十三张（十三水）场景选择
             </h2>
-            <span class="text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full bg-[#FAF4E8] text-[#3C2C1E] border border-[#D8C7B0] font-mono font-bold">
+            <span class="text-[10px] sm:text-xs px-2.5 py-0.5 rounded-lg bg-[#FAF4E8] text-[#3C2C1E] border border-[#D8C7B0] font-mono font-bold whitespace-nowrap">
               头中尾三道比水 · 准入300分
             </span>
           </div>
-          <p class="text-[10px] sm:text-xs text-[#6B5744] font-mono mt-0.5">
+          <p class="text-[10px] sm:text-xs text-[#6B5744] font-mono mt-0.5 truncate">
             四人场（1副牌52张全发 · 准入300分） · 八人场（2副扑克104张全发）
           </p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <button
           type="button"
           @click="$emit('close')"
@@ -38,34 +38,34 @@
       </div>
     </div>
 
-    <!-- 2+2 Four Cards (No Icons, Clear Typography, Spacious Layout) -->
-    <div class="grid grid-cols-2 grid-rows-2 gap-3 sm:gap-4 flex-1 min-h-0 my-3 items-stretch">
+    <!-- 2+2 Four Cards (Responsive Grid, Bottom Action Bar Strictly Contained Inside Border) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 gap-2.5 sm:gap-4 flex-1 min-h-0 my-2.5 sm:my-3 overflow-y-auto sm:overflow-visible pr-0.5 sm:pr-0 items-stretch">
       <div
         v-for="s in SCENES"
         :key="s.id"
         @click="selectedScene = s.id"
         @dblclick="confirmAndEnter(s.id)"
-        class="relative rounded-2xl sm:rounded-3xl border-2 transition-all duration-300 flex items-center justify-between px-5 sm:px-8 py-3.5 sm:py-5 overflow-hidden cursor-pointer group active:scale-[0.99] select-none shadow-md"
+        class="relative rounded-2xl sm:rounded-3xl border-2 transition-all duration-300 flex flex-col justify-between p-3.5 sm:p-5 overflow-hidden cursor-pointer group active:scale-[0.99] select-none shadow-md min-w-0 min-h-0 gap-2.5"
         :class="[
           selectedScene === s.id
-            ? 'border-[#5C4533] bg-gradient-to-r from-[#FFFDF8] via-[#F5ECE0] to-[#EBE0D0] ring-2 ring-[#7D6049] shadow-md'
+            ? 'border-[#5C4533] bg-gradient-to-br from-[#FFFDF8] via-[#F5ECE0] to-[#EBE0D0] ring-2 ring-[#7D6049] shadow-md'
             : 'border-[#D8C7B0] bg-[#FAF4E8] hover:border-[#BFA98F] hover:bg-[#F4ECE0]'
         ]"
       >
         <!-- Active Tag Badge in Corner -->
         <div
           v-if="selectedScene === s.id"
-          class="absolute top-0 right-0 text-[10px] sm:text-xs font-black px-4 py-0.5 rounded-bl-xl shadow-xs z-10 bg-[#5C4533] text-[#FAF4E8]"
+          class="absolute top-0 right-0 text-[10px] sm:text-xs font-black px-3.5 py-0.5 rounded-bl-xl shadow-xs z-10 bg-[#5C4533] text-[#FAF4E8]"
         >
           已选中 ✓
         </div>
 
-        <!-- Left Content Area (Pure text hierarchy, no icons) -->
-        <div class="min-w-0 flex-1 pr-3">
-          <!-- Title Row + Tag -->
-          <div class="flex items-center gap-3 flex-nowrap">
+        <!-- Top Content Area: Title, Tags & Wrapped Rules -->
+        <div class="min-w-0 flex-1 flex flex-col justify-center">
+          <!-- Title Row + Tags -->
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap pr-14">
             <h3
-              class="text-2xl sm:text-3xl md:text-4xl font-black font-serif-title tracking-wide whitespace-nowrap leading-none transition-colors"
+              class="text-xl sm:text-2xl lg:text-[28px] font-black font-serif-title tracking-wide whitespace-nowrap leading-tight transition-colors"
               :class="
                 selectedScene === s.id
                   ? 'text-[#3C2C1E]'
@@ -76,37 +76,42 @@
             </h3>
 
             <span
-              class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-black font-mono shadow-sm shrink-0 whitespace-nowrap bg-[#EFE5D3] text-[#3C2C1E] border border-[#D8C7B0]"
+              class="px-2 py-0.5 rounded-lg text-[11px] sm:text-xs font-black font-mono shadow-xs shrink-0 whitespace-nowrap bg-[#EFE5D3] text-[#3C2C1E] border border-[#D8C7B0]"
             >
               {{ s.deckCountText }}
             </span>
             <span
-              class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-black font-mono shadow-sm shrink-0 whitespace-nowrap border"
+              v-if="s.id.includes('booking')"
+              class="px-2 py-0.5 rounded-lg text-[11px] sm:text-xs font-bold shadow-xs shrink-0 whitespace-nowrap bg-amber-500/15 text-amber-900 border border-amber-500/40"
+            >
+              🔒 需管理员授权
+            </span>
+            <span
+              class="px-2 py-0.5 rounded-lg text-[11px] sm:text-xs font-black font-mono shadow-xs shrink-0 whitespace-nowrap border"
               :class="(props.sceneCounts?.[s.id] || 0) >= (s.isEight ? 8 : 4) ? 'bg-red-500/15 text-red-800 border-red-400/40 animate-pulse' : 'bg-emerald-500/15 text-emerald-800 border-emerald-400/40'"
             >
               👥 {{ formatSceneSeatDisplay(props.sceneCounts?.[s.id] || 0, s.isEight ? 8 : 4) }}
             </span>
           </div>
 
-          <!-- Feature Description Lines -->
-          <div class="flex items-center gap-2 sm:gap-3 mt-2 sm:mt-3 flex-wrap">
-            <span class="text-xs sm:text-sm font-bold text-[#3C2C1E] whitespace-nowrap">
+          <!-- Feature Description Lines (Properly Wrapped Inside Card) -->
+          <div class="mt-2 space-y-1 min-w-0">
+            <div class="text-xs sm:text-[13px] font-bold text-[#3C2C1E] leading-snug break-words">
               {{ s.modeDesc }}
-            </span>
-            <span class="text-xs sm:text-sm text-[#8C755E] hidden sm:inline">|</span>
-            <span class="text-xs sm:text-sm font-medium text-[#6B5744] whitespace-nowrap">
+            </div>
+            <div class="text-[11px] sm:text-xs font-medium text-[#6B5744] leading-relaxed break-words">
               {{ s.ruleDesc }}
-            </span>
+            </div>
           </div>
         </div>
 
-        <!-- Right Content Area: Base Stake + Action Button -->
-        <div class="flex items-center shrink-0 pl-4 sm:pl-6 border-l border-[#D8C7B0] gap-4 sm:gap-5">
-          <div class="flex flex-col items-end justify-center">
-            <span class="text-[10px] sm:text-xs text-[#6B5744] font-mono whitespace-nowrap">
+        <!-- Bottom Action Bar (Strictly Contained Inside Card Border) -->
+        <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-[#D8C7B0]/85 shrink-0 min-w-0">
+          <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+            <span class="text-[11px] text-[#6B5744] font-mono whitespace-nowrap">
               {{ s.id.includes('booking') ? '授权·押金' : '底分准入' }}
             </span>
-            <span class="text-base sm:text-xl md:text-2xl font-mono font-black text-[#3C2C1E] whitespace-nowrap mt-0.5">
+            <span class="text-base sm:text-xl font-mono font-black text-[#3C2C1E] whitespace-nowrap">
               {{ s.baseStake }} 分
             </span>
           </div>
@@ -114,7 +119,7 @@
           <button
             type="button"
             @click.stop="confirmAndEnter(s.id)"
-            class="px-4 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-black rounded-xl shadow-md transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 border"
+            class="px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-black rounded-xl shadow-md transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 border"
             :class="
               selectedScene === s.id
                 ? 'bg-gradient-to-r from-[#5C4533] to-[#433022] hover:from-[#4E3929] hover:to-[#38271A] text-[#FAF4E8] border-[#7D6049] font-bold'
@@ -128,16 +133,16 @@
     </div>
 
     <!-- Bottom Footer Bar -->
-    <div class="flex items-center justify-between pt-2.5 border-t border-[#D8C7B0] shrink-0">
-      <div class="text-[10px] sm:text-xs text-[#6B5744] flex items-center gap-2 font-mono">
-        <span class="text-[#3C2C1E] font-bold">提示：</span>
-        <span>预约场需 Bot 管理员授权手机号方可进入，入场扣除 300 积分作押金并在 06:00 结算时一并结算（不足记负分，不限 50 分续局）。</span>
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#D8C7B0] shrink-0">
+      <div class="text-[10px] sm:text-xs text-[#6B5744] flex items-center gap-1.5 font-mono min-w-0 flex-1">
+        <span class="text-[#3C2C1E] font-bold shrink-0">提示：</span>
+        <span class="break-words">预约场需 Bot 管理员授权手机号方可进入，入场扣除 300 积分作押金并在 06:00 结算时一并结算（不足记负分，不限 50 分续局）。</span>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 shrink-0">
         <button
           type="button"
           @click="confirmAndEnter(selectedScene)"
-          class="px-7 py-2 rounded-xl bg-gradient-to-r from-[#5C4533] to-[#433022] hover:from-[#4E3929] hover:to-[#38271A] text-[#FAF4E8] border border-[#7D6049] font-black text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+          class="px-5 sm:px-7 py-2 rounded-xl bg-gradient-to-r from-[#5C4533] to-[#433022] hover:from-[#4E3929] hover:to-[#38271A] text-[#FAF4E8] border border-[#7D6049] font-black text-xs sm:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           <span>进入茶馆大堂 · 等待开局 ➔</span>
         </button>
@@ -200,9 +205,9 @@ const SCENES: SceneItem[] = [
     id: 'four-booking',
     name: '四人预约场',
     isEight: false,
-    deckCountText: '1 副牌 · 52张 · 需授权',
-    modeDesc: '需管理员授权 · 入场扣300积分押金',
-    ruleDesc: '仅限Bot管理员授权手机号进入 · 入场扣除300积分作押金，每日06:00结算时用押金结算(积分不足记负分，不限50分续局)',
+    deckCountText: '1 副牌 · 52张',
+    modeDesc: 'Bot管理员授权进入 · 入场扣 300 积分作押金',
+    ruleDesc: '06:00 结算时用押金结算，积分不足计负分（不限 50 分续局）。',
     baseStake: 300,
   },
   {
@@ -218,9 +223,9 @@ const SCENES: SceneItem[] = [
     id: 'eight-booking',
     name: '八人预约场',
     isEight: true,
-    deckCountText: '2 副牌 · 104张 · 需授权',
-    modeDesc: '需管理员授权 · 入场扣300积分押金',
-    ruleDesc: '仅限Bot管理员授权手机号进入 · 104张双副牌 · 入场扣除300积分作押金，06:00结算时用押金结算(积分不足记负分，不限50分续局)',
+    deckCountText: '2 副牌 · 104张',
+    modeDesc: 'Bot管理员授权进入 · 入场扣 300 积分作押金',
+    ruleDesc: '104张双副牌 · 06:00 用押金结算，积分不足计负分（不限 50 分续局）。',
     baseStake: 300,
   },
 ];

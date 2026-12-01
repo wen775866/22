@@ -185,7 +185,7 @@
             <div
               v-for="(t, idx) in car.tables"
               :key="t.tableIndex"
-              @click="t.isSubmitted && openInspectTable(t, idx + 1)"
+              @click="t.isSubmitted && openInspectArchiveTable(car, t, idx + 1)"
               class="p-1.5 rounded-lg text-center font-mono text-[10px] border transition-colors"
               :class="t.isSubmitted ? ((t.settlement?.totalWater ?? 0) >= 0 ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300 cursor-pointer hover:border-amber-400' : 'bg-red-950/60 border-red-500/50 text-red-300 cursor-pointer hover:border-amber-400') : 'bg-stone-800 border-stone-700 text-stone-500'"
             >
@@ -203,14 +203,23 @@
           暂无每日 06:00 正式结算战报记录。封牌提交牌局后，每日 06:00 将自动生成战报并入账！
         </div>
         <div
+          v-else
+          class="px-3 py-1.5 rounded-xl bg-amber-950/35 border border-amber-500/30 text-[11px] text-amber-200/90 font-mono"
+        >
+          💡 点击下方任意局次标签，即可直接打开该局的【每局比水界面】（含三道牌面与各家对手比水详单）
+        </div>
+        <div
           v-for="rec in allSettlementHistory"
           :key="rec.id"
           class="p-3.5 rounded-2xl bg-stone-900/80 border border-amber-500/40 space-y-2 shadow-md"
         >
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-lg">🌅</span>
               <span class="font-bold text-amber-300 text-sm">{{ rec.dateStr }} · 第 {{ rec.carriageNumber }} 节车厢</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-md bg-white/10 text-stone-200 border border-white/15 font-mono">
+                {{ rec.sceneMode === 'eight-booking' ? '八人预约' : '四人预约' }}
+              </span>
               <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-mono">
                 {{ rec.settledTablesCount }} 局结算
               </span>
@@ -229,14 +238,18 @@
             </span>
           </div>
           <div class="flex flex-wrap gap-1.5 text-[10px] font-mono">
-            <span
+            <button
               v-for="(s, idx) in rec.tablesSummary"
               :key="s.tableIndex"
-              class="px-2 py-0.5 rounded bg-black/50 border"
-              :class="s.totalWater >= 0 ? 'border-emerald-500/40 text-emerald-300' : 'border-red-500/40 text-red-300'"
+              type="button"
+              @click="openInspectFromRecord(rec, s.tableIndex, idx + 1)"
+              class="px-2 py-1 rounded-lg bg-black/55 hover:bg-amber-950/60 border transition-all cursor-pointer active:scale-95 flex items-center gap-1"
+              :class="s.totalWater >= 0 ? 'border-emerald-500/45 text-emerald-300 hover:border-amber-400' : 'border-red-500/45 text-red-300 hover:border-amber-400'"
+              :title="`点击查看第 ${idx + 1} 局比水详单`"
             >
-              第{{ idx + 1 }}局: {{ s.totalWater >= 0 ? `+${s.totalWater}` : s.totalWater }}水
-            </span>
+              <span>第{{ idx + 1 }}局: {{ s.totalWater >= 0 ? `+${s.totalWater}` : s.totalWater }}水</span>
+              <span class="text-amber-300/80 text-[9px]">🔍</span>
+            </button>
           </div>
         </div>
       </div>
@@ -354,26 +367,36 @@
         </div>
       </div>
 
-      <!-- Round by round breakdown -->
+      <!-- Round by round breakdown (clickable to inspect per-round comparison UI) -->
+      <div class="text-[11px] text-amber-200/85 font-mono mb-1 flex items-center justify-between px-1">
+        <span>💡 点击任意局次即可进入该局比水界面，查看双方头/中/尾牌面与打枪明细</span>
+      </div>
       <div class="flex-1 overflow-y-auto pr-1 space-y-1.5 my-1">
-        <div
+        <button
           v-for="(sum, idx) in props.settlementRecord?.tablesSummary"
           :key="sum.tableIndex"
-          class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-mono"
+          type="button"
+          @click="openInspectFromRecord(props.settlementRecord, sum.tableIndex, idx + 1)"
+          class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-amber-950/45 border border-white/10 hover:border-amber-400/60 text-xs font-mono transition-all cursor-pointer active:scale-[0.99] text-left group"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 min-w-0">
             <span class="font-bold text-amber-300">第 {{ idx + 1 }} 局</span>
             <span v-if="sum.specialHandName" class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[10px]">
               👑 {{ sum.specialHandName }}
             </span>
           </div>
-          <span
-            class="font-black text-sm"
-            :class="sum.totalWater >= 0 ? 'text-amber-300' : 'text-red-400'"
-          >
-            {{ sum.totalWater >= 0 ? `+${sum.totalWater}` : sum.totalWater }} 水
-          </span>
-        </div>
+          <div class="flex items-center gap-2.5 shrink-0">
+            <span
+              class="font-black text-sm"
+              :class="sum.totalWater >= 0 ? 'text-amber-300' : 'text-red-400'"
+            >
+              {{ sum.totalWater >= 0 ? `+${sum.totalWater}` : sum.totalWater }} 水
+            </span>
+            <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-200 border border-amber-400/30 text-[10px] group-hover:bg-amber-500 group-hover:text-black transition-colors">
+              🔍 查看比水
+            </span>
+          </div>
+        </button>
       </div>
 
       <div class="pt-3 border-t border-white/10 mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -405,103 +428,153 @@
       </div>
     </div>
 
-    <!-- 3. 已封牌局复盘弹窗 (点击看板任意已提交牌局触发) -->
+    <!-- 3. 已封牌局 / 结算后每局比水界面弹窗 -->
     <div
       v-if="inspectingTable"
-      class="fixed inset-0 z-[80] flex items-center justify-center p-3 bg-black/85 backdrop-blur-lg select-none"
+      class="fixed inset-0 z-[80] flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-lg select-none"
     >
-      <div class="relative w-full max-w-lg rounded-3xl bg-gradient-to-b from-[#2A1810] via-[#1A0E08] to-black border-2 border-amber-500/70 shadow-[0_0_50px_rgba(245,158,11,0.5)] p-4 sm:p-5 text-[#F5E8D0] flex flex-col max-h-[94%] animate-in fade-in zoom-in-95 duration-150">
+      <div class="relative w-full max-w-2xl rounded-3xl bg-gradient-to-b from-[#2A1810] via-[#1A0E08] to-black border-2 border-amber-500/70 shadow-[0_0_50px_rgba(245,158,11,0.5)] p-4 sm:p-5 text-[#F5E8D0] flex flex-col max-h-[94%] animate-in fade-in zoom-in-95 duration-150">
         <button
           type="button"
-          @click="inspectingTable = null"
+          @click="closeInspectTable"
           class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-[#D8C7B5] hover:text-white flex items-center justify-center text-sm cursor-pointer transition-all"
         >
           ✕
         </button>
 
-        <div class="flex items-center gap-2 mb-2 pb-2 border-b border-white/10 shrink-0">
-          <span class="text-2xl">🔍</span>
-          <div>
-            <h3 class="text-base sm:text-lg font-black text-amber-300 font-serif-title flex items-center gap-2">
-              第 {{ inspectingRoundNum }} 局复盘详单
+        <div class="flex items-center gap-2.5 mb-2 pb-2 border-b border-white/10 shrink-0 pr-8">
+          <span class="text-2xl">{{ inspectingTable.settlement ? '⚔️' : '🔍' }}</span>
+          <div class="min-w-0">
+            <h3 class="text-base sm:text-lg font-black text-amber-300 font-serif-title flex items-center gap-2 flex-wrap">
+              <span>第 {{ inspectingRoundNum }} 局 · {{ inspectingTable.settlement ? (inspectingTable.settlement.isSettled ? '正式比水详情界面' : '模拟比水详情界面') : '已封牌手牌复盘' }}</span>
+              <span
+                v-if="inspectingTable.settlement"
+                class="px-2 py-0.5 rounded-lg text-xs font-mono border"
+                :class="inspectingTable.settlement.totalWater >= 0 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : 'bg-red-500/20 text-red-300 border-red-400/40'"
+              >
+                本局净胜 {{ inspectingTable.settlement.totalWater >= 0 ? `+${inspectingTable.settlement.totalWater}` : inspectingTable.settlement.totalWater }} 水
+              </span>
+              <span v-if="inspectingTable.settlement?.isGrandSlam" class="px-2 py-0.5 rounded-lg bg-amber-500/25 text-yellow-300 border border-amber-400/50 text-xs">
+                🔥 全垒打×2
+              </span>
             </h3>
             <div class="text-[10px] text-stone-400 font-mono">
               提交时间: {{ inspectingTable.submittedAt ? new Date(inspectingTable.submittedAt).toLocaleString() : '—' }}
+              <template v-if="inspectingTable.playerSeat"> · 我的方位: 【{{ inspectingTable.playerSeat }}】</template>
             </div>
           </div>
         </div>
 
-        <!-- Cards layout -->
-        <div v-if="inspectingTable.playerHand" class="space-y-2 my-2 overflow-y-auto pr-1">
+        <!-- Cards layout & Opponents comparison -->
+        <div v-if="inspectingTable.playerHand" class="space-y-2.5 my-2 overflow-y-auto pr-1 flex-1">
           <div v-if="inspectingTable.playerHand.specialHand" class="p-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-300 flex items-center gap-1.5">
             <span>👑 天降特殊牌：</span>
             <span>【{{ inspectingTable.playerHand.specialHand.name }}】(+{{ inspectingTable.playerHand.specialHand.bonusWater }}水)</span>
           </div>
 
-          <div class="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-            <div>
-              <div class="text-[10px] text-stone-400 font-bold mb-0.5">头道 (3张) · {{ inspectingTable.playerHand.frontLabel }}</div>
-              <div class="flex flex-wrap gap-1.5 font-mono text-xs font-bold">
-                <span v-for="c in inspectingTable.playerHand.front" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-200'" class="px-2 py-1 rounded bg-black/60 border border-white/10">
-                  {{ c.suit }}{{ c.label }}
-                </span>
-              </div>
+          <div class="p-3 rounded-2xl bg-amber-950/25 border border-amber-500/35 space-y-2">
+            <div class="text-xs font-black text-amber-300 flex items-center justify-between">
+              <span>🃏 我的摆牌（头 / 中 / 尾三道）</span>
             </div>
-
-            <div>
-              <div class="text-[10px] text-stone-400 font-bold mb-0.5">中道 (5张) · {{ inspectingTable.playerHand.midLabel }}</div>
-              <div class="flex flex-wrap gap-1.5 font-mono text-xs font-bold">
-                <span v-for="c in inspectingTable.playerHand.mid" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-200'" class="px-2 py-1 rounded bg-black/60 border border-white/10">
-                  {{ c.suit }}{{ c.label }}
-                </span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10">
+                <div class="text-[10px] text-amber-200 font-bold mb-1">头道 (3张) · {{ inspectingTable.playerHand.frontLabel }}</div>
+                <div class="flex flex-wrap gap-1 font-mono text-xs font-bold">
+                  <span v-for="c in inspectingTable.playerHand.front" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-100'" class="px-1.5 py-0.5 rounded bg-black/70 border border-white/15">
+                    {{ c.suit }}{{ c.label }}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <div>
-              <div class="text-[10px] text-stone-400 font-bold mb-0.5">尾道 (5张) · {{ inspectingTable.playerHand.backLabel }}</div>
-              <div class="flex flex-wrap gap-1.5 font-mono text-xs font-bold">
-                <span v-for="c in inspectingTable.playerHand.back" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-200'" class="px-2 py-1 rounded bg-black/60 border border-white/10">
-                  {{ c.suit }}{{ c.label }}
-                </span>
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10">
+                <div class="text-[10px] text-blue-200 font-bold mb-1">中道 (5张) · {{ inspectingTable.playerHand.midLabel }}</div>
+                <div class="flex flex-wrap gap-1 font-mono text-xs font-bold">
+                  <span v-for="c in inspectingTable.playerHand.mid" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-100'" class="px-1.5 py-0.5 rounded bg-black/70 border border-white/15">
+                    {{ c.suit }}{{ c.label }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10">
+                <div class="text-[10px] text-rose-200 font-bold mb-1">尾道 (5张) · {{ inspectingTable.playerHand.backLabel }}</div>
+                <div class="flex flex-wrap gap-1 font-mono text-xs font-bold">
+                  <span v-for="c in inspectingTable.playerHand.back" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-100'" class="px-1.5 py-0.5 rounded bg-black/70 border border-white/15">
+                    {{ c.suit }}{{ c.label }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- Versus result breakdown if simulated or settled -->
-          <div v-if="inspectingTable.settlement" class="p-2.5 rounded-2xl bg-black/50 border border-white/10 text-xs font-mono">
-            <div class="font-bold text-amber-300 mb-1.5 flex items-center justify-between">
-              <span>⚔️ {{ inspectingTable.settlement.isSettled ? '正式比水对决详单:' : '模拟比水对决详单:' }}</span>
+          <div v-if="inspectingTable.settlement" class="p-3 rounded-2xl bg-black/50 border border-white/10 text-xs font-mono">
+            <div class="font-bold text-amber-300 mb-2 flex items-center justify-between">
+              <span>⚔️ {{ inspectingTable.settlement.isSettled ? '各家对手正式比水明细:' : '各家对手模拟比水明细:' }}</span>
               <span :class="inspectingTable.settlement.totalWater >= 0 ? 'text-amber-300' : 'text-red-400'">
-                净胜 {{ inspectingTable.settlement.totalWater >= 0 ? `+${inspectingTable.settlement.totalWater}` : inspectingTable.settlement.totalWater }} 水
-                <span v-if="inspectingTable.settlement.isGrandSlam" class="ml-1 text-[10px] text-yellow-300">🔥全垒打×2</span>
+                总净胜 {{ inspectingTable.settlement.totalWater >= 0 ? `+${inspectingTable.settlement.totalWater}` : inspectingTable.settlement.totalWater }} 水
               </span>
             </div>
 
-            <div v-if="inspectingTable.settlement.opponentSummaries && inspectingTable.settlement.opponentSummaries.length > 0" class="space-y-1.5 text-[11px]">
+            <div v-if="inspectingTable.settlement.opponentSummaries && inspectingTable.settlement.opponentSummaries.length > 0" class="space-y-2 text-[11px]">
               <div
                 v-for="(opp, oIdx) in inspectingTable.settlement.opponentSummaries"
                 :key="opp.oppSeat"
-                class="p-2 rounded-xl bg-white/5 border border-white/10 flex flex-col gap-0.5"
+                class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex flex-col gap-1.5"
               >
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-stone-200 font-bold">vs 对手 {{ oIdx + 1 }}</span>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-stone-100 font-bold">
+                      vs {{ opp.oppName || `对手 ${oIdx + 1}` }}
+                      <template v-if="opp.seatLabel">（{{ opp.seatLabel }}位）</template>
+                    </span>
                     <span
                       class="px-1.5 py-0.2 rounded text-[9px]"
                       :class="opp.isRealPlayer ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-stone-800 text-stone-400'"
                     >
-                      {{ opp.isRealPlayer ? '真人对决' : '系统预留' }}
+                      {{ opp.isRealPlayer ? '真人对决' : '系统守擂' }}
                     </span>
-                    <span v-if="opp.isShot" class="text-[9px] text-amber-300">💥打枪</span>
-                    <span v-else-if="opp.shotBy" class="text-[9px] text-rose-400">💥被打枪</span>
+                    <span v-if="opp.isFoulOpp" class="px-1.5 py-0.2 rounded text-[9px] bg-rose-500/20 text-rose-300 border border-rose-400/30">⚠️倒水</span>
+                    <span v-if="opp.isShot" class="px-1.5 py-0.2 rounded text-[9px] bg-amber-500/20 text-amber-300 border border-amber-400/30">💥打枪×2</span>
+                    <span v-else-if="opp.shotBy" class="px-1.5 py-0.2 rounded text-[9px] bg-rose-500/20 text-rose-300 border border-rose-400/30">💥被打枪×2</span>
                   </div>
-                  <span :class="opp.finalWater >= 0 ? 'text-emerald-300 font-bold' : 'text-red-400 font-bold'">
+                  <span :class="opp.finalWater >= 0 ? 'text-emerald-300 font-black text-xs' : 'text-red-400 font-black text-xs'">
                     {{ opp.finalWater >= 0 ? `+${opp.finalWater}` : opp.finalWater }} 水
                   </span>
                 </div>
-                <div class="text-[10px] text-stone-400">
-                  <template v-if="opp.specialHandName">👑 特殊牌【{{ opp.specialHandName }}】</template>
-                  <template v-else>头:{{ opp.frontLabel }} · 中:{{ opp.midLabel }} · 尾:{{ opp.backLabel }}</template>
+
+                <div v-if="opp.specialHandName" class="text-[11px] text-amber-300 font-bold">
+                  👑 特殊牌型【{{ opp.specialHandName }}】
+                </div>
+
+                <!-- Opponent 3-tier cards if available -->
+                <div v-if="opp.frontCards?.length || opp.midCards?.length || opp.backCards?.length" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-0.5">
+                  <div class="p-1.5 rounded-lg bg-black/45 border border-white/10">
+                    <div class="text-[9px] text-stone-400 mb-0.5">头: {{ opp.frontLabel }}</div>
+                    <div class="flex flex-wrap gap-1 font-mono text-[10px] font-bold">
+                      <span v-for="c in opp.frontCards" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-200'" class="px-1 py-0.2 rounded bg-black/60 border border-white/10">
+                        {{ c.suit }}{{ c.label }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="p-1.5 rounded-lg bg-black/45 border border-white/10">
+                    <div class="text-[9px] text-stone-400 mb-0.5">中: {{ opp.midLabel }}</div>
+                    <div class="flex flex-wrap gap-1 font-mono text-[10px] font-bold">
+                      <span v-for="c in opp.midCards" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-200'" class="px-1 py-0.2 rounded bg-black/60 border border-white/10">
+                        {{ c.suit }}{{ c.label }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="p-1.5 rounded-lg bg-black/45 border border-white/10">
+                    <div class="text-[9px] text-stone-400 mb-0.5">尾: {{ opp.backLabel }}</div>
+                    <div class="flex flex-wrap gap-1 font-mono text-[10px] font-bold">
+                      <span v-for="c in opp.backCards" :key="c.id" :class="c.isRed ? 'text-red-400' : 'text-slate-200'" class="px-1 py-0.2 rounded bg-black/60 border border-white/10">
+                        {{ c.suit }}{{ c.label }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div v-else class="text-[10px] text-stone-400">
+                  头:{{ opp.frontLabel }} · 中:{{ opp.midLabel }} · 尾:{{ opp.backLabel }}
                 </div>
               </div>
             </div>
@@ -519,18 +592,46 @@
               </div>
             </div>
           </div>
+
+          <div v-else class="p-3 rounded-2xl bg-black/40 border border-white/10 text-xs text-stone-300 font-mono">
+            ⏳ 该局尚未到 06:00 正式结算时刻（当前可在车厢看板点击【⚡ 提前模拟 06:00 比水测算】预览每局比水详情）。
+          </div>
         </div>
 
-        <div class="mt-2 pt-2 border-t border-white/10 flex justify-end shrink-0">
+        <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <button
+              v-if="canStepInspectPrev"
+              type="button"
+              @click="stepInspect(-1)"
+              class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 font-bold text-xs cursor-pointer transition-all"
+            >
+              ⬅️ 上一局
+            </button>
+            <button
+              v-if="canStepInspectNext"
+              type="button"
+              @click="stepInspect(1)"
+              class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 font-bold text-xs cursor-pointer transition-all"
+            >
+              下一局 ➡️
+            </button>
+          </div>
           <button
             type="button"
-            @click="inspectingTable = null"
+            @click="closeInspectTable"
             class="px-4 py-1.5 rounded-xl bg-amber-500 text-black font-bold text-xs cursor-pointer hover:bg-amber-400"
           >
-            关闭复盘
+            关闭比水界面
           </button>
         </div>
       </div>
+    </div>
+    <div
+      v-if="inspectErrorMsg"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-xl bg-black/90 border border-amber-400/60 text-amber-200 text-xs font-bold shadow-xl"
+    >
+      {{ inspectErrorMsg }}
     </div>
   </div>
 </template>
@@ -554,7 +655,18 @@ interface AnonymousRoundSlot {
 
 const inspectingTable = ref<BookingTableState | null>(null);
 const inspectingRoundNum = ref(1);
+const inspectingSiblings = ref<{ table: BookingTableState; roundNum: number }[]>([]);
+const inspectErrorMsg = ref('');
 const carriageViewTab = ref<'current' | 'archive' | 'history'>('current');
+let inspectErrorTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showInspectNotice(msg: string) {
+  inspectErrorMsg.value = msg;
+  if (inspectErrorTimer) clearTimeout(inspectErrorTimer);
+  inspectErrorTimer = setTimeout(() => {
+    inspectErrorMsg.value = '';
+  }, 2800);
+}
 
 const props = defineProps<{
   show: boolean;
@@ -640,14 +752,97 @@ const remainingCount = computed(() => {
   return Math.max(0, 10 - completedTablesCount.value);
 });
 
-function openInspectTable(table: BookingTableState, roundNum: number) {
+const currentInspectPos = computed(() => {
+  if (!inspectingTable.value || inspectingSiblings.value.length === 0) return -1;
+  return inspectingSiblings.value.findIndex((s) => s.table.tableIndex === inspectingTable.value?.tableIndex);
+});
+
+const canStepInspectPrev = computed(() => currentInspectPos.value > 0);
+const canStepInspectNext = computed(
+  () => currentInspectPos.value >= 0 && currentInspectPos.value < inspectingSiblings.value.length - 1
+);
+
+function stepInspect(delta: number) {
+  const nextPos = currentInspectPos.value + delta;
+  if (nextPos >= 0 && nextPos < inspectingSiblings.value.length) {
+    const target = inspectingSiblings.value[nextPos];
+    inspectingRoundNum.value = target.roundNum;
+    inspectingTable.value = target.table;
+  }
+}
+
+function closeInspectTable() {
+  inspectingTable.value = null;
+  inspectingSiblings.value = [];
+}
+
+function openInspectTable(table: BookingTableState, roundNum: number, siblings?: { table: BookingTableState; roundNum: number }[]) {
   inspectingRoundNum.value = roundNum;
   inspectingTable.value = table;
+  inspectingSiblings.value = siblings || [{ table, roundNum }];
+}
+
+function openInspectArchiveTable(car: BookingCarriageState, table: BookingTableState, roundNum: number) {
+  const siblings: { table: BookingTableState; roundNum: number }[] = [];
+  (car.tables || []).forEach((t, idx) => {
+    if (t.isSubmitted) {
+      siblings.push({ table: t, roundNum: idx + 1 });
+    }
+  });
+  openInspectTable(table, roundNum, siblings);
+}
+
+function openInspectFromRecord(rec: BookingSettlementRecord | null, tableIndex: number, roundNum: number) {
+  if (!rec) return;
+  const candidates: BookingCarriageState[] = [];
+  if (props.carriage) candidates.push(props.carriage);
+  for (const c of allArchivedCarriages.value) {
+    candidates.push(c);
+  }
+  const matchedCarriage =
+    candidates.find((c) => rec.carriageId && c.carriageId && c.carriageId === rec.carriageId) ||
+    candidates.find(
+      (c) =>
+        c.sceneMode === rec.sceneMode &&
+        c.carriageNumber === rec.carriageNumber &&
+        (!rec.settledCycleKey || c.settledCycleKey === rec.settledCycleKey) &&
+        c.tables?.some((t) => t.tableIndex === tableIndex && t.isSubmitted)
+    ) ||
+    candidates.find(
+      (c) =>
+        c.sceneMode === rec.sceneMode &&
+        c.carriageNumber === rec.carriageNumber &&
+        c.tables?.some((t) => t.tableIndex === tableIndex && t.isSubmitted)
+    );
+
+  if (!matchedCarriage) {
+    const modeLabel = rec.sceneMode === 'eight-booking' ? '八人预约场' : '四人预约场';
+    showInspectNotice(`请进入【${modeLabel}】的看板查看该车厢第 ${roundNum} 局比水牌面`);
+    return;
+  }
+
+  const tbl = matchedCarriage.tables?.find((t) => t.tableIndex === tableIndex);
+  if (!tbl || !tbl.isSubmitted) {
+    showInspectNotice(`未找到第 ${roundNum} 局已封牌记录`);
+    return;
+  }
+
+  const siblings: { table: BookingTableState; roundNum: number }[] = [];
+  rec.tablesSummary.forEach((s, idx) => {
+    const found = matchedCarriage.tables?.find((t) => t.tableIndex === s.tableIndex && t.isSubmitted);
+    if (found) {
+      siblings.push({ table: found, roundNum: idx + 1 });
+    }
+  });
+  openInspectTable(tbl, roundNum, siblings);
 }
 
 function onClickRoundSlot(slot: AnonymousRoundSlot) {
   if (slot.isSubmitted) {
-    openInspectTable(slot.table, slot.roundNum);
+    const siblings = anonymousRoundSlots.value
+      .filter((s) => s.isSubmitted)
+      .map((s) => ({ table: s.table, roundNum: s.roundNum }));
+    openInspectTable(slot.table, slot.roundNum, siblings);
   }
 }
 </script>

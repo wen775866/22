@@ -147,6 +147,14 @@
                 🚪 退出
               </button>
               <button
+                type="button"
+                @click="openCarriageOverview"
+                class="px-3.5 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 text-xs font-bold border border-amber-400/45 cursor-pointer active:scale-95 transition-all"
+                title="查看各局牌面、往期归档与06:00比水战报"
+              >
+                📜 查看比水战报
+              </button>
+              <button
                 v-if="!isAtLastBookingCarriage"
                 type="button"
                 :disabled="isBookingSyncing"

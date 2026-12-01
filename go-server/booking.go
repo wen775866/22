@@ -57,6 +57,9 @@ type BookingOpponentSummary struct {
 	FrontLabel      string `json:"frontLabel"`
 	MidLabel        string `json:"midLabel"`
 	BackLabel       string `json:"backLabel"`
+	FrontCards      []Card `json:"frontCards,omitempty"`
+	MidCards        []Card `json:"midCards,omitempty"`
+	BackCards       []Card `json:"backCards,omitempty"`
 	SpecialHandName string `json:"specialHandName,omitempty"`
 	FinalWater      int    `json:"finalWater"`
 	IsShot          bool   `json:"isShot"`
@@ -145,6 +148,7 @@ type BookingSettlementRecord struct {
 	ID                 string                    `json:"id"`
 	DateStr            string                    `json:"dateStr"`
 	SceneMode          string                    `json:"sceneMode"`
+	CarriageID         string                    `json:"carriageId,omitempty"`
 	CarriageNumber     int                       `json:"carriageNumber"`
 	SettledTablesCount int                       `json:"settledTablesCount"`
 	TotalWater         int                       `json:"totalWater"`
@@ -820,6 +824,9 @@ func settleSingleBookingTableForUser(car *ServerMultiBookingCarriage, tbl *Serve
 			FrontLabel:      oppPrep.headEval.DetailLabel,
 			MidLabel:        oppPrep.midEval.DetailLabel,
 			BackLabel:       oppPrep.tailEval.DetailLabel,
+			FrontCards:      oppPrep.head,
+			MidCards:        oppPrep.mid,
+			BackCards:       oppPrep.tail,
 			SpecialHandName: spName,
 			FinalWater:      m.NetWater,
 			IsShot:          m.IsShot,
@@ -1302,6 +1309,7 @@ func run0600SweepLocked(bm *BookingManager, st *ServerBookingStore, onlyUserID s
 				ID:                 "bk-" + itoa(int(nowMillis&0x7fffffff)) + "-" + randomHex(3),
 				DateStr:            dateStr,
 				SceneMode:          item.car.SceneMode,
+				CarriageID:         item.car.CarriageID,
 				CarriageNumber:     item.car.CarriageNumber,
 				SettledTablesCount: len(item.tables),
 				TotalWater:         totalW,
@@ -2074,6 +2082,7 @@ func (bm *BookingManager) SimulateSettlement(sceneMode, userID, reqCid string, r
 		ID:                 "sim-" + itoa(int(nowMs()&0x7fffffff)),
 		DateStr:            time.Now().In(shanghaiZone).Format("2006-01-02"),
 		SceneMode:          car.SceneMode,
+		CarriageID:         car.CarriageID,
 		CarriageNumber:     car.CarriageNumber,
 		SettledTablesCount: len(summaries),
 		TotalWater:         totalW,
