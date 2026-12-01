@@ -1696,9 +1696,19 @@ func handleYansanGameMove(ctx *HubContext, sender *WSConn, room *RoomState, seat
 		var playedCards []Card
 		if wc := getYansanComboFromRaw(rawCombo); wc != nil && len(wc.Cards) > 0 {
 			playedCards = wc.Cards
-		} else if rawCards, ok := payloadMap["cards"]; ok {
-			b, _ := json.Marshal(rawCards)
-			_ = json.Unmarshal(b, &playedCards)
+		} else if len(rawCombo) > 0 && string(rawCombo) != "null" {
+			var rawHolder struct {
+				Cards []Card `json:"cards"`
+			}
+			if json.Unmarshal(rawCombo, &rawHolder) == nil && len(rawHolder.Cards) > 0 {
+				playedCards = rawHolder.Cards
+			}
+		}
+		if len(playedCards) == 0 {
+			if rawCards, ok := payloadMap["cards"]; ok {
+				b, _ := json.Marshal(rawCards)
+				_ = json.Unmarshal(b, &playedCards)
+			}
 		}
 		if len(playedCards) == 0 {
 			sendYansanReject(ctx, sender, room, seat, "invalid_combo_or_hand")

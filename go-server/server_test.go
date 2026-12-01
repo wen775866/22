@@ -936,8 +936,7 @@ func TestYansanUnbeatableTier1AndMaxOppCards(t *testing.T) {
 }
 
 func TestYansanHoldingHigherTripletDoesNotLeakContinuousPlay(t *testing.T) {
-	withTempWorkspace(t)
-	sm := newStorageManager()
+	sm := newIsolatedTestStorage(t)
 	bm := newBookingManager(sm)
 	hub := newHub(sm, bm)
 
@@ -963,6 +962,26 @@ func TestYansanHoldingHigherTripletDoesNotLeakContinuousPlay(t *testing.T) {
 	seat0Hand := append(append([]Card{}, triple2...), triple3...)
 	seat0Hand = append(seat0Hand, mk("6-♦", 6, "♦"))
 
+	combo2 := recognizeYansanCombo(triple2)
+	if combo2 == nil {
+		t.Fatalf("expected triple2 to be recognized as valid triplet")
+	}
+	rawCombo, _ := json.Marshal(combo2)
+
+	assertNoReject := func(label string) {
+		t.Helper()
+		for {
+			select {
+			case f := <-c.sendCh:
+				if strings.Contains(string(f.data), "yansan_move_rejected") {
+					t.Fatalf("%s: unexpected yansan_move_rejected: %s", label, string(f.data))
+				}
+			default:
+				return
+			}
+		}
+	}
+
 	bs := createDefaultBoardState("ROOM-YS-LEAK", "yansan")
 	bs.Phase = "playing"
 	bs.TurnSeat = 0
@@ -987,11 +1006,14 @@ func TestYansanHoldingHigherTripletDoesNotLeakContinuousPlay(t *testing.T) {
 		},
 	}
 
-	rawCombo, _ := json.Marshal(map[string]interface{}{"cards": triple2})
 	hub.roomMu.Lock()
 	handleYansanGameMove(hub.ctx, c, room, 0, "play", rawCombo, map[string]interface{}{"action": "play", "seat": 0})
 	hub.roomMu.Unlock()
+	assertNoReject("room1")
 
+	if len(room.Deal.SeatCards[0]) != 4 || bs.HandsCount[0] != 4 {
+		t.Fatalf("expected seat 0 hand to drop from 7 to 4 after playing 222, got hand=%d count=%d", len(room.Deal.SeatCards[0]), bs.HandsCount[0])
+	}
 	if bs.TurnSeat == 0 {
 		t.Fatalf("expected playing 222 while holding 333 (and no 3s played yet) NOT to grant continuous play, got TurnSeat=%d", bs.TurnSeat)
 	}
@@ -1031,7 +1053,11 @@ func TestYansanHoldingHigherTripletDoesNotLeakContinuousPlay(t *testing.T) {
 	hub.roomMu.Lock()
 	handleYansanGameMove(hub.ctx, c, room2, 0, "play", rawCombo, map[string]interface{}{"action": "play", "seat": 0})
 	hub.roomMu.Unlock()
+	assertNoReject("room2")
 
+	if len(room2.Deal.SeatCards[0]) != 3 || bs2.HandsCount[0] != 3 {
+		t.Fatalf("expected seat 0 hand to drop from 6 to 3 after playing 222, got hand=%d count=%d", len(room2.Deal.SeatCards[0]), bs2.HandsCount[0])
+	}
 	if bs2.TurnSeat != 0 {
 		t.Fatalf("expected 222 to be publicly unbeatable after two 3s were played (TurnSeat=0), got TurnSeat=%d", bs2.TurnSeat)
 	}
