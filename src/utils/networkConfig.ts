@@ -4,8 +4,9 @@
  * Termux/Linux servers with any .env domain connect automatically on first load.
  */
 
-export const DEFAULT_CLOUD_SERVER_URL = 'https://m.my66.cc.cd';
+export const DEFAULT_CLOUD_SERVER_URL = '';
 export const STORAGE_KEY_SERVER_URL = 'app_remote_server_url';
+const MIGRATION_DROP_HARDCODED_DOMAIN_KEY = 'migrated_drop_hardcoded_domain_v1';
 
 // List of stale/expired domain fragments from previous development sessions to automatically sanitize
 const DEAD_DOMAIN_FRAGMENTS = ['5cyshpbu4owbrjlcae2vvb-324777233027'];
@@ -18,14 +19,14 @@ export interface ServerPreset {
 }
 
 /**
- * Extracts target server URL passed from .env via:
- * 1. Synchronously preloaded window.__APP_SERVER_CONFIG__.serverUrl (from APK's assets/public/app-config.json)
- * 2. Injected window.__APP_ENV_URL__ (from index.html transform)
+ * Extracts target server URL passed from .env or runtime origin:
+ * 1. Synchronously preloaded window.__APP_SERVER_CONFIG__.serverUrl (if explicitly configured)
+ * 2. Injected window.__APP_ENV_URL__ (from build-time .env)
  * 3. Vite compiler define __APP_ENV_URL__
- * 4. Fallback to DEFAULT_CLOUD_SERVER_URL
+ * 4. Fallback to current browser origin (window.location.origin)
  */
 export function getEnvServerUrl(): string {
-  // 1. Check local APK preloaded config
+  // 1. Check runtime preloaded config
   if (typeof window !== 'undefined' && (window as any).__APP_SERVER_CONFIG__?.serverUrl) {
     const u = String((window as any).__APP_SERVER_CONFIG__.serverUrl).trim().replace(/\/+$/, '');
     if (u.startsWith('http://') || u.startsWith('https://')) {
@@ -51,6 +52,10 @@ export function getEnvServerUrl(): string {
     }
   } catch {}
 
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+
   return DEFAULT_CLOUD_SERVER_URL;
 }
 
@@ -59,15 +64,9 @@ export function getServerPresets(): ServerPreset[] {
   return [
     {
       id: 'env-target',
-      name: '🎯 隧道/主服务器 (推荐·当前内置)',
-      description: '内置默认隧道服务器 (从 server_url.txt 读取)',
+      name: '🎯 当前站点 / 隧道域名 (推荐·同源直连)',
+      description: '自动跟随当前访问域名（不跨站绕行，适配各自 .env 隧道）',
       url: envUrl,
-    },
-    {
-      id: 'custom-domain',
-      name: '🌐 独立域名分发节点',
-      description: '独立公网域名服务器 (https://m.my66.cc.cd)',
-      url: 'https://m.my66.cc.cd',
     },
     {
       id: 'termux-local',
@@ -97,9 +96,18 @@ export function isStandalonePwaEnvironment(): boolean {
 export function getRemoteServerUrl(): string {
   if (typeof window === 'undefined') return '';
   const builtinUrl = getEnvServerUrl();
+  const origin = window.location.origin.replace(/\/+$/, '');
   try {
-    // If a new APK is installed with an updated built-in server_url.txt,
-    // automatically migrate and discard any obsolete old built-in URL
+    // One-time cleanup: clear legacy hardcoded m.my66.cc.cd cached when accessing another origin
+    if (!localStorage.getItem(MIGRATION_DROP_HARDCODED_DOMAIN_KEY)) {
+      const customLegacy = localStorage.getItem(STORAGE_KEY_SERVER_URL);
+      if (customLegacy && customLegacy.replace(/\/+$/, '') === 'https://m.my66.cc.cd' && origin !== 'https://m.my66.cc.cd') {
+        localStorage.removeItem(STORAGE_KEY_SERVER_URL);
+      }
+      localStorage.setItem(MIGRATION_DROP_HARDCODED_DOMAIN_KEY, '1');
+    }
+
+    // Automatically discard obsolete built-in URLs if built-in target changed
     const lastBuiltin = localStorage.getItem('last_seen_builtin_url');
     if (lastBuiltin && lastBuiltin !== builtinUrl) {
       const custom = localStorage.getItem(STORAGE_KEY_SERVER_URL);
@@ -111,7 +119,7 @@ export function getRemoteServerUrl(): string {
 
     const custom = localStorage.getItem(STORAGE_KEY_SERVER_URL);
     if (custom) {
-      // Auto-sanitize legacy dead domains from old APK installations
+      // Auto-sanitize legacy dead domains from old installations
       const isDead = DEAD_DOMAIN_FRAGMENTS.some((fragment) => custom.includes(fragment));
       if (isDead) {
         localStorage.removeItem(STORAGE_KEY_SERVER_URL);
@@ -121,7 +129,7 @@ export function getRemoteServerUrl(): string {
     }
   } catch {}
 
-  return window.location.origin;
+  return origin;
 }
 
 
@@ -129,8 +137,9 @@ export function setRemoteServerUrl(url: string): void {
   if (typeof window === 'undefined') return;
   const trimmed = String(url || '').trim().replace(/\/+$/, '');
   const envUrl = getEnvServerUrl();
+  const origin = window.location.origin.replace(/\/+$/, '');
   try {
-    if (!trimmed || trimmed === envUrl) {
+    if (!trimmed || trimmed === envUrl || trimmed === origin) {
       localStorage.removeItem(STORAGE_KEY_SERVER_URL);
     } else {
       localStorage.setItem(STORAGE_KEY_SERVER_URL, trimmed);

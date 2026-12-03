@@ -2763,6 +2763,28 @@ func setupRoutes(h *Hub, tm *TelegramManager) http.Handler {
 			}
 		}
 
+		if cleanPath == "app-config.json" {
+			h.storage.loadEnvFile()
+			envServerURL := ""
+			for _, k := range []string{"URL", "APP_URL", "SERVER_URL", "WEBHOOK_URL"} {
+				if v := strings.TrimSpace(h.storage.getEnv(k)); v != "" {
+					if norm := normalizePublicURL(v); norm != "" {
+						envServerURL = norm
+						break
+					}
+				}
+			}
+			if envServerURL != "" {
+				setStaticContentTypeAndCache(w, "app-config.json")
+				sendJSON(w, http.StatusOK, map[string]interface{}{
+					"serverUrl":   envServerURL,
+					"source":      "env",
+					"description": "Resolved dynamically from runtime .env URL",
+				})
+				return
+			}
+		}
+
 		if cleanPath != "index.html" {
 			for _, fsys := range []fs.FS{rootFS, embeddedSubFS} {
 				if fsys == nil {

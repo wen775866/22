@@ -86,25 +86,12 @@ for (const p of envCandidates) {
 }
 
 function getResolvedEnvUrl(): string {
-  const serverFilePath = path.resolve(__dirname, 'server_url.txt');
-  if (fs.existsSync(serverFilePath)) {
-    try {
-      const content = fs.readFileSync(serverFilePath, 'utf-8');
-      for (const line of content.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed && !trimmed.startsWith('#') && (trimmed.startsWith('http://') || trimmed.startsWith('https://'))) {
-          return trimmed.replace(/\/+$/, '');
-        }
-      }
-    } catch {}
-  }
-
-  const envUrl = (process.env.SERVER_URL || process.env.URL || process.env.APP_URL || process.env.WEBHOOK_URL || '').trim().replace(/\/+$/, '');
+  const envUrl = (process.env.VITE_SERVER_URL || process.env.SERVER_URL || '').trim().replace(/\/+$/, '');
   if (envUrl && (envUrl.startsWith('http://') || envUrl.startsWith('https://'))) {
     return envUrl;
   }
 
-  return 'https://m.my66.cc.cd';
+  return '';
 }
 
 function appConfigPlugin(): Plugin {
@@ -115,7 +102,7 @@ function appConfigPlugin(): Plugin {
       const cfg = {
         serverUrl: url,
         buildTime: new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }),
-        description: 'Auto-generated from .env URL for PWA and Go Fullstack client',
+        description: 'Auto-generated for PWA and Go Fullstack client (empty uses current origin or .env)',
       };
       const publicDir = path.resolve(__dirname, 'public');
       if (!fs.existsSync(publicDir)) fs.mkdirSync(publicDir, { recursive: true });

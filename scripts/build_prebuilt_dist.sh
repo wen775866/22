@@ -18,7 +18,7 @@ calc_text_hash() {
 compute_frontend_hash() {
   local files
   files=$(
-    find index.html vite.config.ts tsconfig.json package.json server_url.txt src public -type f \
+    find index.html vite.config.ts tsconfig.json package.json src public -type f \
       ! -path 'public/assets/aistudio/*' ! -name 'app-config.json' ! -name '*.apk' ! -name '.DS_Store' 2>/dev/null | LC_ALL=C sort
   )
   if [ -z "$files" ]; then
@@ -62,7 +62,7 @@ if [ "$MODE" = "--pack-dist" ]; then
   if [ ! -f "dist/index.html" ]; then
     echo "dist/index.html missing; building first..."
     rm -rf dist
-    npx vite build
+    env -u SERVER_URL -u VITE_SERVER_URL -u URL -u APP_URL -u WEBHOOK_URL npx vite build
   fi
   rm -rf dist/assets/aistudio dist/*.apk
   printf '%s' "$FRONTEND_HASH" > dist/.frontend-hash
@@ -75,7 +75,7 @@ fi
 
 echo "=== Building clean frontend dist (hash: ${FRONTEND_HASH:0:12}...) ==="
 rm -rf dist
-npx vite build
+env -u SERVER_URL -u VITE_SERVER_URL -u URL -u APP_URL -u WEBHOOK_URL npx vite build
 rm -rf dist/assets/aistudio dist/*.apk
 
 printf '%s' "$FRONTEND_HASH" > dist/.frontend-hash

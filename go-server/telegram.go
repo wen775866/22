@@ -220,14 +220,6 @@ func getPublicWebhookURL(sm *StorageManager) string {
 			return normalizePublicURL(v)
 		}
 	}
-	if raw, err := os.ReadFile("server_url.txt"); err == nil {
-		for _, line := range strings.Split(string(raw), "\n") {
-			t := strings.TrimSpace(line)
-			if t != "" && !strings.HasPrefix(t, "#") && (strings.HasPrefix(t, "http://") || strings.HasPrefix(t, "https://")) {
-				return normalizePublicURL(t)
-			}
-		}
-	}
 	return ""
 }
 

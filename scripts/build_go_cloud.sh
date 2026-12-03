@@ -7,7 +7,7 @@ NEED_FRONTEND_REBUILD=false
 if [ ! -f "dist/index.html" ]; then
   NEED_FRONTEND_REBUILD=true
 else
-  NEWER_SRC=$(find index.html vite.config.ts tsconfig.json package.json server_url.txt src public -type f \
+  NEWER_SRC=$(find index.html vite.config.ts tsconfig.json package.json src public -type f \
     ! -path 'public/assets/aistudio/*' ! -name 'app-config.json' ! -name '*.apk' -newer dist/index.html 2>/dev/null | head -n 1 || true)
   [ -n "$NEWER_SRC" ] && NEED_FRONTEND_REBUILD=true
 fi

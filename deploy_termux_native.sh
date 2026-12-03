@@ -46,7 +46,7 @@ calc_text_hash() {
 compute_frontend_hash() {
   local files
   files=$(
-    find index.html vite.config.ts tsconfig.json package.json server_url.txt src public -type f \
+    find index.html vite.config.ts tsconfig.json package.json src public -type f \
       ! -path 'public/assets/aistudio/*' ! -name 'app-config.json' ! -name '*.apk' ! -name '.DS_Store' 2>/dev/null | LC_ALL=C sort
   )
   if [ -z "$files" ]; then

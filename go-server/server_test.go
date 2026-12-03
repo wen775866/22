@@ -1468,6 +1468,25 @@ func TestStaticServingSecurityAndCache(t *testing.T) {
 	if health["frontendHash"] != "deadbeef1234" {
 		t.Fatalf("expected frontendHash=deadbeef1234, got %v", health["frontendHash"])
 	}
+
+	// 4. /app-config.json dynamically reflects this instance's .env URL instead of a static hardcoded domain
+	if err := os.WriteFile(filepath.Join(tmp, ".env"), []byte("URL=\"https://device2.example.com\"\n"), 0600); err != nil {
+		t.Fatalf("write .env: %v", err)
+	}
+	t.Setenv("URL", "")
+	t.Setenv("APP_URL", "")
+	t.Setenv("SERVER_URL", "")
+	t.Setenv("WEBHOOK_URL", "")
+	cfgReq := httptest.NewRequest(http.MethodGet, "/app-config.json", nil)
+	cfgRec := httptest.NewRecorder()
+	handler.ServeHTTP(cfgRec, cfgReq)
+	var cfgBody map[string]interface{}
+	if err := json.Unmarshal(cfgRec.Body.Bytes(), &cfgBody); err != nil {
+		t.Fatalf("decode /app-config.json: %v", err)
+	}
+	if cfgBody["serverUrl"] != "https://device2.example.com" {
+		t.Fatalf("expected dynamic .env serverUrl https://device2.example.com, got %v", cfgBody["serverUrl"])
+	}
 }
 
 func TestMahjongMultiplayerLifecycleAndLianzhuang(t *testing.T) {

@@ -40,17 +40,6 @@ jobs:
       - name: Install Frontend Build Dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Parse Backend Tunnel URL from server_url.txt
-        run: |
-          if [ -f "server_url.txt" ]; then
-            TARGET_URL=$(grep -v '^#' server_url.txt | grep -E '^https?://' | head -n 1 | tr -d '[:space:]')
-            if [ -n "$TARGET_URL" ]; then
-              echo "Target Tunnel URL: $TARGET_URL"
-              echo "URL=$TARGET_URL" >> $GITHUB_ENV
-              echo "SERVER_URL=$TARGET_URL" >> $GITHUB_ENV
-            fi
-          fi
-
       - name: Purge Stale Dist & Build Fresh Frontend
         run: |
           rm -rf dist dist.tar.gz mingju-single-app-linux-*

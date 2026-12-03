@@ -80,7 +80,7 @@
                 @click="resetToDefault"
                 class="text-[10px] text-[#5C4533] font-bold hover:underline cursor-pointer"
               >
-                重置为 .env 目标服务器
+                重置为当前站点默认
               </button>
             </div>
             <div class="flex items-center gap-2">

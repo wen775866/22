@@ -1,5 +1,5 @@
 {
-  "serverUrl": "https://m.my66.cc.cd",
-  "buildTime": "2026/12/1 02:52:49",
-  "description": "Auto-generated from .env URL for PWA and Go Fullstack client"
+  "serverUrl": "",
+  "buildTime": "2026/12/3 21:42:32",
+  "description": "Auto-generated for PWA and Go Fullstack client (empty uses current origin or .env)"
 }
