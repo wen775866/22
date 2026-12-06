@@ -4,16 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "tsx server.ts",
     "clean": "rm -rf dist",
-    "build": "rm -rf dist && vite build && bash scripts/build_go_cloud.sh",
-    "build:go": "bash scripts/build_go_cloud.sh",
-    "build:single": "bash scripts/build_go_cloud.sh",
-    "test:go": "cd go-server && go test ./...",
-    "start": "export PORT=${PORT:-8080} && if [ -x go-server/mingju-single-app ]; then ./go-server/mingju-single-app; else bash scripts/build_go_cloud.sh && ./go-server/mingju-single-app; fi",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx server.ts",
     "preview": "vite preview",
     "generate:shortcuts": "node scripts/generate_shortcuts.js",
-    "verify:engines": "bun run scripts/verify-engines.ts",
+    "verify:engines": "tsx scripts/verify-engines.ts",
     "lint": "tsc --noEmit"
   },
   "overrides": {
@@ -21,8 +18,13 @@
   },
   "dependencies": {
     "@rollup/wasm-node": "^4.64.10",
+    "@types/express": "^5.0.6",
+    "@types/ws": "^8.18.2",
+    "express": "^5.3.0",
     "lucide-vue-next": "^0.475.0",
-    "vue": "^3.5.13"
+    "tsx": "^4.23.15",
+    "vue": "^3.5.13",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.6",

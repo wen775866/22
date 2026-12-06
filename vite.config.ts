@@ -126,6 +126,7 @@ export default defineConfig(() => {
     process.platform === 'android' ||
     Boolean(process.env.TERMUX_VERSION) ||
     (process.env.PREFIX || '').includes('com.termux');
+  const useGoProxy = process.env.USE_GO_PROXY === 'true';
   return {
     define: {
       __APP_ENV_URL__: JSON.stringify(resolvedUrl),
@@ -237,38 +238,40 @@ export default defineConfig(() => {
       allowedHosts: true,
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-      proxy: {
-        '/api': {
-          target: goServerProxyTarget,
-          changeOrigin: true,
-          async bypass(req, res) {
-            const reachable = await goProxyGuard.checkReachable();
-            if (!reachable && res) {
-              res.statusCode = 503;
-              res.setHeader('Content-Type', 'application/json; charset=utf-8');
-              res.end(
-                JSON.stringify({
-                  status: 'offline',
-                  engine: 'Go-Authoritative',
-                  message: `Go backend is not running on ${goServerProxyTarget}`,
-                })
-              );
-              return req.url || '/api';
-            }
-          },
-        },
-        '/ws': {
-          target: goServerProxyTarget,
-          ws: true,
-          changeOrigin: true,
-          async bypass() {
-            const reachable = await goProxyGuard.checkReachable();
-            if (!reachable) {
-              return false;
-            }
-          },
-        },
-      },
+      proxy: useGoProxy
+        ? {
+            '/api': {
+              target: goServerProxyTarget,
+              changeOrigin: true,
+              async bypass(req, res) {
+                const reachable = await goProxyGuard.checkReachable();
+                if (!reachable && res) {
+                  res.statusCode = 503;
+                  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                  res.end(
+                    JSON.stringify({
+                      status: 'offline',
+                      engine: 'Go-Authoritative',
+                      message: `Go backend is not running on ${goServerProxyTarget}`,
+                    })
+                  );
+                  return req.url || '/api';
+                }
+              },
+            },
+            '/ws': {
+              target: goServerProxyTarget,
+              ws: true,
+              changeOrigin: true,
+              async bypass() {
+                const reachable = await goProxyGuard.checkReachable();
+                if (!reachable) {
+                  return false;
+                }
+              },
+            },
+          }
+        : undefined,
     },
     preview: {
       allowedHosts: true,
